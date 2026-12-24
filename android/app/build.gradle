@@ -1,0 +1,28 @@
+plugins {
+    id "com.android.application" version "8.7.0"
+}
+
+android {
+    namespace "com.daverage.pdfolio"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.daverage.pdfolio"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "0.1.0-preview"
+        testInstrumentationRunner "com.daverage.pdfolio.DeviceCheck"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    testOptions.unitTests.returnDefaultValues = true
+    packaging.resources.excludes += ["META-INF/versions/**/OSGI-INF/MANIFEST.MF"]
+}
+
+dependencies {
+    implementation "com.tom-roush:pdfbox-android:2.0.27.0"
+    testImplementation "junit:junit:4.13.2"
+}

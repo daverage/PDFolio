@@ -11,6 +11,10 @@ Drop in PDFs or photos, move thumbnails into order and export a new document. PD
 
 ![PDFolio showing ten pages from a sample coastal study with pages two and three selected](assets/workspace.png)
 
+## Android preview
+
+[PDFolio for Android](android/README.md) combines PDFs and photos, reorders, rotates and extracts pages, then saves or shares a copy. It runs locally on Android 8.0 and later. [Android preview builds](https://github.com/daverage/PDFolio/actions/workflows/android.yml) are separate from the desktop release.
+
 ## Download
 
 Choose a build from the [latest release](https://github.com/daverage/PDFolio/releases/latest). The desktop downloads include English OCR data and the Python runtime.

@@ -9,3 +9,13 @@ release/
 .ruff_cache/
 .DS_Store
 tessdata/
+
+# Android Studio and local signing files
+android/.gradle/
+android/.idea/
+android/local.properties
+android/**/*.iml
+*.jks
+*.keystore
+*.apk
+*.aab
