@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/pdfolio.png" width="104" alt="PDFolio icon"></p>
 <h1 align="center">PDFolio</h1>
-<p align="center">A visual PDF organiser for macOS, Windows and Linux. Your files stay on your computer.</p>
+<p align="center">A visual PDF organiser for macOS, Windows, Linux and Android. Your files stay on your device.</p>
 <p align="center">
   <a href="https://github.com/daverage/PDFolio/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/daverage/PDFolio?color=08786e"></a>
   <a href="https://github.com/daverage/PDFolio/actions/workflows/release.yml"><img alt="Build status" src="https://github.com/daverage/PDFolio/actions/workflows/release.yml/badge.svg"></a>
@@ -24,7 +24,7 @@ The desktop downloads include English OCR data and the Python runtime. [Source c
 
 The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check a download against **SHA256SUMS.txt** using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
 
-The Android preview organises pages only: combine PDFs and photos, reorder, rotate and extract, then save or share a copy.
+The Android preview covers everyday page work: scan with the camera, combine PDFs and photos, reorder, split, sign, shrink and password-protect, then save or share. See the [Android notes](android/README.md).
 
 ## What it does
 
