@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-import studio
+from pdfolio import studio
 
 
 def preview(doc, number, width, height):

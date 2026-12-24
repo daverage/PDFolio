@@ -75,7 +75,7 @@ def similarity(a, b):
 
 def orientation(rgb):
     # Compare recognition of the four rotations. Abstain on weak evidence.
-    import studio
+    from pdfolio import studio
 
     if not studio.tessdir() or not (studio.tessdir() / "eng.traineddata").exists():
         raise ValueError("Orientation detection requires English OCR data.")

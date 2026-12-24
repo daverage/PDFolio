@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 mkdir -p release build
 stage=$(mktemp -d "$PWD/build/folio.XXXXXX")
 export FOLIO_DIST="$stage/dist"
-zip -q -r "$stage/PDFolio-source.zip" *.py package-mac.sh requirements.txt README.md LICENSE LICENSE-*.txt assets
+zip -q -r "$stage/PDFolio-source.zip" app.py build.py package-mac.sh requirements.txt README.md docs VERSION .github LICENSE licenses assets pdfolio tests -x '*/__pycache__/*' '*.pyc'
 export PYINSTALLER_CONFIG_DIR="$PWD/build/local"
 .venv/bin/python -m unittest
 .venv/bin/python build.py

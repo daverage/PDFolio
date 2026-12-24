@@ -12,13 +12,10 @@ import pymupdf as pdf
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-import assist
-import intelligence as intel
-import recipes
-import studio
-import vision
-from app import Desk
-from test_studio import sample
+from pdfolio import assist, recipes, studio, vision
+from pdfolio import intelligence as intel
+from pdfolio.desktop import Desk
+from tests.test_studio import sample
 
 
 class LocalEngine(unittest.TestCase):

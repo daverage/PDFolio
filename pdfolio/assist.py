@@ -28,11 +28,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-import intelligence
-import recipes
-import studio
-import vision
-from panels import busy, button, preview, spin
+from pdfolio import intelligence, recipes, studio, vision
+from pdfolio.panels import busy, button, preview, spin
 
 
 def guard(parent, fn):

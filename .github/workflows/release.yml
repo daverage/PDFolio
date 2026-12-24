@@ -57,22 +57,25 @@ jobs:
       - name: Verify and archive Linux application
         if: runner.os == 'Linux'
         run: |
+          unset TESSDATA_PREFIX
           dist/PDFolio/PDFolio --self-test
-          cp LICENSE* README.md dist/PDFolio/
+          cp -R LICENSE licenses README.md docs VERSION assets dist/PDFolio/
           tar -czf release/PDFolio-Linux-x64.tar.gz -C dist PDFolio
       - name: Verify and archive Windows application
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          Remove-Item Env:TESSDATA_PREFIX
           $app = Start-Process -FilePath dist/PDFolio/PDFolio.exe -ArgumentList '--self-test' -Wait -PassThru
           if ($app.ExitCode -ne 0) { throw "Self-test failed ($($app.ExitCode))" }
-          Copy-Item LICENSE*, README.md dist/PDFolio/
+          Copy-Item -Recurse -Path LICENSE, licenses, README.md, docs, VERSION, assets -Destination dist/PDFolio/
           Compress-Archive -Path dist/PDFolio -DestinationPath release/PDFolio-Windows-x64.zip
       - name: Verify macOS application and create DMG
         if: runner.os == 'macOS'
         run: |
           test "$(uname -m)" = arm64
           codesign --verify --deep --strict dist/PDFolio.app
+          unset TESSDATA_PREFIX
           dist/PDFolio.app/Contents/MacOS/PDFolio --self-test
           mkdir installer
           ditto dist/PDFolio.app installer/PDFolio.app
@@ -112,5 +115,9 @@ jobs:
           for asset in PDFolio-Linux-x64.tar.gz PDFolio-Windows-x64.zip PDFolio-macOS-arm64.dmg; do test -s "release/$asset"; done
           git archive --format=zip HEAD -o release/PDFolio-source.zip
           (cd release && sha256sum PDFolio-* > SHA256SUMS.txt)
-          gh release create "$version" release/* --target "$GITHUB_SHA" --title "PDFolio $version" --notes-file RELEASE.md --draft
+          gh release create "$version" release/* --target "$GITHUB_SHA" --title "PDFolio $version" --notes-file docs/RELEASE.md --draft
           gh release edit "$version" --draft=false --latest
+          gh release view "$version" --json isDraft,url,assets --jq '{draft:.isDraft,url:.url,files:[.assets[].name]}'
+          mkdir verified
+          gh release download "$version" --dir verified
+          (cd verified && sha256sum -c ../release/SHA256SUMS.txt)

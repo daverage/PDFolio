@@ -8,3 +8,4 @@ release/
 
 .ruff_cache/
 .DS_Store
+tessdata/

@@ -1,90 +1,89 @@
-# PDFolio
+<p align="center"><img src="assets/pdfolio.png" width="104" alt="PDFolio icon"></p>
+<h1 align="center">PDFolio</h1>
+<p align="center">A visual PDF organiser for macOS, Windows and Linux. Your files stay on your computer.</p>
+<p align="center">
+  <a href="https://github.com/daverage/PDFolio/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/daverage/PDFolio?color=08786e"></a>
+  <a href="https://github.com/daverage/PDFolio/actions/workflows/release.yml"><img alt="Build status" src="https://github.com/daverage/PDFolio/actions/workflows/release.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="GNU AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-233e62"></a>
+</p>
 
-A local desktop PDF organiser built with Python, Qt (PySide6 Essentials) and PyMuPDF. No browser, account or upload is required.
+Drop in PDFs or photos, move thumbnails into order and export a new document. PDFolio can also straighten scans, make them searchable and flag pages worth reviewing before you share. No account, browser, cloud service or AI model is required.
 
-## Install on Apple Silicon
+![PDFolio showing ten pages from a sample coastal study with pages two and three selected](assets/workspace.png)
 
-Open **release/PDFolio-Mac-arm64-v4.dmg**, quit the old app, then drag PDFolio into Applications and replace the previous copy. The build is locally ad hoc signed and has not been notarised. Only open a copy you trust.
+## Download
 
-## PDFolio 4 · Offline Assist
+Choose a build from the [latest release](https://github.com/daverage/PDFolio/releases/latest). The desktop downloads include English OCR data and the Python runtime.
 
-Open files, then choose **Assist**. Analysis runs in a cancellable local process. It does not connect to Ollama, a cloud model or any network service. The app uses English text patterns, visual measurements and existing document text. For image-only pages, first select the scans and run OCR under More.
+| Platform | Download | Install |
+| --- | --- | --- |
+| macOS · Apple Silicon | [DMG](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-macOS-arm64.dmg) | Quit the old app. Open the image and drag PDFolio into Applications. |
+| Windows · x64 | [ZIP](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Windows-x64.zip) | Extract the entire folder, then open PDFolio.exe. Keep the supporting files beside it. |
+| Linux · x64 | [tar.gz](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Linux-x64.tar.gz) | Extract the archive and run `./PDFolio/PDFolio` from a desktop session. Built on Ubuntu 22.04. |
 
-- **Review** shows candidate blank pages, similar pages, possible skew, spreads, cropped content, invisible text and annotations. Click a finding to see the page. Check specific fixes and inspect the plan before applying. Compare another PDF side-by-side by page number. Similarity scores compare low-resolution previews, so verify small details. Orientation checking uses English OCR at four angles and skips uncertain results.
-- **Reading order** overlays numbered blocks and highlights potential problems with headings, small text, list structure and light text. Images appear after text blocks. Contrast assumes a light background. Use the extracted sequence to compare with the proposed order. These are approximate checks, not a screen reader or a tag editor.
-- **Privacy** highlights possible email addresses, telephone numbers, UK National Insurance numbers, postcodes, IPv4 addresses and payment card numbers. Check each box before redacting. Cleanup is available on export. Verify a saved PDF by entering a phrase. PDFolio checks extracted text, metadata, PDF objects and English OCR on visible pages and supported embedded images. It can miss unusual encodings, cropped content and attachments. Review the export independently.
-- **Sections** suggests boundaries using title size, category changes, blank separators and page numbering. Edit names by double-clicking. Select starting pages before splitting. Use heading suggestions for inferred bookmark levels, one bookmark per selected page. Check names before sharing as they may contain private text.
-- **Summary** selects sentences from the original, ranks keywords and lists repeated headers or footers. The local report can contain document excerpts. Treat it as sensitive.
-- **Commands** lists the supported English phrases. Try “remove blank pages and compress below 5 MB”. The parser accepts only listed operations and asks for review. It does not interpret text inside PDFs as commands.
+The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check the download against **SHA256SUMS.txt** on the release page using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
 
-## Scans and reversible edits
+## First document
 
-Select one or more pages and choose **More → Restore scans or crop**. Use the slider to compare estimated results on the first selection. Straightening, shadow correction, border removal, noise filtering, contrast, monochrome and A4 fitting flatten selected pages at 200 dpi. These operations can remove details and existing searchable text. Check the result and rerun OCR if needed. Crop and split-spread modes change the visible box only. Content outside it can be recovered.
+1. **Add files** or drop PDFs, JPEGs and PNGs into the window. Drag a page to the green line to move it. Adjust **Size** to fit more pages and double-click to preview.
+2. **Select pages** with Shift for a range or Command/Ctrl for individual pages. Choose **Extract** to save only the selection. **Split before** starts a new file at each selected page after page one. Selecting pages 3 and 6 produces pages 1–2, 3–5 and 6 onwards.
+3. **Export PDF** saves the whole arrangement. Preview the quality and size, choose metadata and privacy settings, and optionally set a new opening password.
 
-**More → Save project** stores a .folio file containing source filenames, checksums, page order, bookmark labels and edit parameters. Keep the original files. To reopen, add those same files, unlock any protected ones, then choose **More → Open project**. Opening replaces the arrangement and can be undone. Project files are plain text. They omit PDF data and passwords but may contain sensitive labels. Only load projects you trust. Export settings and undo history are session-only.
+| Where to look | What you can do |
+| --- | --- |
+| **More** | Save a project, edit page steps, crop, restore scans, run OCR, interleave stacks, redact or split by bookmark. |
+| **Assist** | Review possible duplicates and blank pages, compare PDFs, inspect reading order, find sensitive text and suggest sections. Try “remove blank pages and compress below 5 MB”. |
+| **Document health** | Inspect tags, language, titles and document structure. Export a report or run an optional PDF/UA check. |
+| **Export PDF** | Compare adaptive compression settings, try a file-size target, number pages and set AES-256 password protection. |
 
-Select one page and choose **More → Edit steps** to drag steps into a new order or uncheck them. Replaying starts from the original. Redacted pages lock this editor so earlier transformations cannot shift redaction boxes.
+**[Read the user guide](docs/GUIDE.md)** for detailed workflows, supported checks and optional integrations. Existing Folio projects keep the `.folio` extension. Add the unchanged originals before opening a project. Project files contain plain-text editing instructions and source names, so treat them as private.
 
-## Arrange
+### Before sharing
 
-Drop PDFs, JPEGs and PNGs on the window or choose Add files. Drag a page to the green line. Shift selects a range and Command (Ctrl on Windows/Linux) adds individual pages. Double-click to preview. Use Rotate, Earlier, Later, Remove, Undo and Redo or open **More** for the following actions.
-
-- Duplicate pages, add a blank after the selection, reverse a range or the whole document, select odd or even pages, and rotate left.
-- Interleave exactly two sources before other edits. Reverse the second stack if your scanner delivered the backs last-to-first.
-- Replace a page’s bookmarks with one top-level bookmark or clear them. Split at a bookmark level or every N pages.
-- Run OCR on selected textless pages. The Mac image includes English data. To supply other languages set TESSDATA_PREFIX to your Tesseract traineddata folder before launch. OCR renders at 200 dpi and flattens forms, annotations and links. Check recognition manually.
-- Redact one page by drawing black boxes. Leave a margin and scroll to inspect the whole page. The edited page becomes a 200 dpi image, removing its underlying text and objects. The original, other copies of the page, metadata, comments elsewhere and undo history may still hold sensitive information. Inspect the exported PDF separately before sharing.
-- Sign a finished, unencrypted PDF as a separate file using the optional [pyHanko CLI](https://docs.pyhanko.eu/en/latest/cli-guide/signing.html) and a PKCS#12 identity. Choose the trusted installed executable when prompted. The passphrase goes to its standard input. Verify the signature in a reader. Editing after signing invalidates signatures.
-
-## Document Health
-
-Inspect the current arrangement before export settings. Select a finding and choose Review pages to highlight affected pages. OCR scans selects all textless scan candidates. Text order shows extracted text. Fix on export opens the Document tab. Reports are plain text. Check the final exported file separately by opening it in a fresh session.
-
-The checks look for a title, language, structure tree, standard headings, direct figure descriptions, pale text, candidate scans, possible blanks, matching page previews, image resolution, document information, script indicators, embedded files and annotations. Colour checks assume light backgrounds. Thumbnails can miss small differences. These are screening hints, not a security audit or accessibility certification. Review reading order, semantic structure, contrast and meaningful descriptions manually.
-
-Optional **PDF/UA** runs an installed [veraPDF CLI](https://docs.verapdf.org/cli/validation/) with a UA-1 or UA-2 profile. Select the trusted launcher if it is outside PATH. A temporary unencrypted copy is used. Only machine-verifiable requirements are assessed. Neither third-party CLI is bundled.
-
-## Export
-
-- Export PDF saves the arrangement. Extract selected saves highlighted pages. Split before selected starts a new PDF at each selected page after page 1. Select all for one PDF per page. Split files use Part-001.pdf and subsequent names. Existing parts are never overwritten.
-- **Adaptive compression** in Quality evaluates supported RGB images individually. It skips masks and likely line art, tests JPEG candidates using structural similarity, and compares page renders and text before accepting a smaller file. Compression may produce little or no savings. Use Original in the preview to compare.
-- **Quality** offers original quality, balanced, small, custom and an integer MB limit per output. Fit retries at progressively lower resolutions down to 72 dpi. If the limit cannot be met, export stops. Preview & size renders one output, with zoom and page navigation. The comparison uses a fresh original-quality export of the same arrangement. Page numbers restart per file.
-- **Document** controls title, language, document metadata, annotations, attachments and script cleanup. Changing title discards XMP. Removing annotations can remove highlights and unapplied redaction marks. Cleanup is not a guarantee that every trace of sensitive information or active content is gone.
-- **Password** sets AES-256 encryption with optional printing and editing permissions. Readers can ignore permissions. Leaving the password empty produces unencrypted output even for a protected input. Use only files you are authorised to modify.
-
-An intact single source keeps its PDF structure where possible. Reassembly uses the first source’s document information and language, remaps page bookmarks and may lose tags, links, forms, attachments and other document-level features. All rewrites may invalidate signatures. Large exports may take time and memory. Sources and edit history remain in memory until exit. Closing discards unsaved edits.
+- Keep the originals. Reassembly can change tags, forms and links, and rewriting can invalidate signatures. Set a new password to encrypt an export, even if the input required one.
+- Cropping hides content. Use redaction to flatten the edited page and inspect the resulting file for other copies. Check OCR, accessibility hints and sensitive-data matches manually.
+- Assist runs locally. Optional veraPDF validation uses a temporary unencrypted copy. Optional signing uses your installed pyHanko executable.
 
 ## Run from source
 
-Use 64-bit CPython 3.11 on each target system. Create a fresh environment in the project folder.
+Use CPython 3.11 and a virtual environment. On Linux install the Qt desktop libraries listed in the [build workflow](.github/workflows/release.yml).
 
-    python3 -m venv .venv
-    source .venv/bin/activate
+```sh
+git clone https://github.com/daverage/PDFolio.git
+cd PDFolio
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py
+```
 
-On Windows PowerShell use these two commands instead.
+In Windows PowerShell, create the environment with `py -3.11 -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1`. For OCR, place [eng.traineddata](https://github.com/tesseract-ocr/tessdata_fast/blob/main/eng.traineddata) in a local `tessdata` directory or point `TESSDATA_PREFIX` at your language data.
 
-    py -3.11 -m venv .venv
-    .\.venv\Scripts\Activate.ps1
+### Test and package
 
-Then on any platform run
+```sh
+python -m unittest -v
+python app.py --self-test
+python -m pip install pyinstaller==6.17.0
+python build.py
+```
 
-    python -m pip install -r requirements.txt
-    python app.py
+The self-test needs English OCR data. Build on the target platform. Open `dist/PDFolio.app` on macOS or keep the entire `dist/PDFolio` directory on Windows and Linux. On Apple Silicon run `./package-mac.sh` to create the DMG locally.
 
-On Linux use a desktop installation with Qt's system display dependencies (including libxcb-cursor0 on Debian/Ubuntu).
+[GitHub Actions](https://github.com/daverage/PDFolio/actions) builds the three archives, tests each frozen application and publishes only after all three succeed. Releases use the version in [VERSION](VERSION) and notes in [RELEASE.md](docs/RELEASE.md). [Report a bug](https://github.com/daverage/PDFolio/issues) with your OS, PDFolio version and steps to reproduce. Avoid uploading private documents.
 
-## Test and package
+## Licence and acknowledgements
 
-Run on each target OS and architecture separately inside the activated environment.
+PDFolio by [Andrzej Marczewski](https://github.com/daverage) is released under the [GNU Affero General Public License v3](LICENSE). The app icon and sample coastal study shown above were created for PDFolio. Third-party software retains its own licences.
 
-    python -m unittest
-    python -m pip install pyinstaller==6.17.0
-    python build.py
+| Project | Role | Licence and notices |
+| --- | --- | --- |
+| [Python](https://www.python.org/) | Runtime | [PSF licence](https://docs.python.org/3/license.html) |
+| [Qt for Python / PySide6](https://code.qt.io/cgit/pyside/pyside-setup.git/) | Desktop interface, Qt and Shiboken | [Qt open-source licensing](https://www.qt.io/licensing/open-source-lgpl-obligations) |
+| [PyMuPDF](https://github.com/pymupdf/PyMuPDF) and [MuPDF](https://mupdf.com/) by Artifex | PDF rendering, editing and encryption | [AGPL v3](LICENSE) |
+| [NumPy](https://numpy.org/) | Numerical operations | [BSD and bundled notices](licenses/LICENSE-numpy.txt) |
+| [OpenCV](https://opencv.org/) and [OpenCV Python](https://github.com/opencv/opencv-python) | Scan processing and image comparisons | Apache 2.0, [MIT wrapper](licenses/LICENSE-opencv.txt), [third-party notices](licenses/LICENSE-opencv-third-party.txt) |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) and [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | OCR and English model | [Apache 2.0](licenses/LICENSE-tesseract.txt) |
+| [PyInstaller](https://pyinstaller.org/) | Desktop packaging | [GPL with bootloader exception](https://pyinstaller.org/en/stable/license.html) |
 
-Open dist/PDFolio.app on macOS. Keep the entire dist/PDFolio directory together on Windows and Linux and run PDFolio.exe or PDFolio respectively.
-
-For the Mac installer, use a fresh .venv with the build dependencies above and English Tesseract data available, then run ./package-mac.sh on macOS. The packaging script stages a separate build and includes a source archive. The executable accepts --self-test to exercise OCR, password export and basic editing.
-
-## Licensing
-
-PDFolio source is licensed under GNU AGPL v3, see LICENSE. Dependencies retain their own licences. Image processing uses NumPy and OpenCV. See LICENSE-numpy.txt and LICENSE-opencv*.txt for notices. These include [PyMuPDF](https://github.com/pymupdf/PyMuPDF) (AGPL v3), [Qt for Python](https://code.qt.io/cgit/pyside/pyside-setup.git/) (LGPL/GPL), Python, PyInstaller and [Tesseract English data](https://github.com/tesseract-ocr/tessdata) (Apache 2.0). Before public redistribution, review third-party notices and corresponding-source requirements for your build.
+Optional integrations [veraPDF](https://verapdf.org/) and [pyHanko](https://github.com/MatthiasValvekens/pyHanko) are installed separately.

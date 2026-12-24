@@ -178,7 +178,7 @@ def render(docs, group, opt):
         prepare(doc, opt)
         best = encode(doc, opt)
         if opt.adaptive:
-            import vision
+            from pdfolio import vision
 
             vision.optimise(doc, opt.adaptive)
             trial = encode(doc, opt)
@@ -213,7 +213,7 @@ def render(docs, group, opt):
 def tessdir():
     paths = [
         os.getenv("TESSDATA_PREFIX"),
-        Path(__file__).parent / "tessdata",
+        Path(__file__).resolve().parent.parent / "tessdata",
         "/opt/homebrew/share/tessdata",
         "/usr/local/share/tessdata",
         "/usr/share/tesseract-ocr/5/tessdata",

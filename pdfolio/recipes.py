@@ -8,8 +8,7 @@ from pathlib import Path
 
 import pymupdf as pdf
 
-import studio
-import vision
+from pdfolio import studio, vision
 
 
 def apply(doc, n, op):

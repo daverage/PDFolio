@@ -1,7 +1,9 @@
 import os
-os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
 import unittest
-from app import Desk, QApplication, pdf, export, split_pages, Path, tempfile
+
+from pdfolio.desktop import Desk, Path, QApplication, export, pdf, split_pages, tempfile
 
 
 class TestDesk(unittest.TestCase):
@@ -11,12 +13,12 @@ class TestDesk(unittest.TestCase):
         w.show()
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name in ('AB', 'CD'):
+            for name in ("AB", "CD"):
                 with pdf.open() as doc:
                     for letter in name:
                         doc.new_page().insert_text((60, 100), letter, fontsize=60)
-                    doc.save(str(root / (name + '.pdf')))
-                w.add([root / (name + '.pdf')])
+                    doc.save(str(root / (name + ".pdf")))
+                w.add([root / (name + ".pdf")])
             for _ in range(5):
                 w.thumbnail()
             app.processEvents()
@@ -28,36 +30,44 @@ class TestDesk(unittest.TestCase):
             w.remove()
             self.assertEqual(len(w.pages), 2)
             w.undo()
+
             def check(groups, expected):
-                paths = [root / (name + '.pdf') for name in expected]
+                paths = [root / (name + ".pdf") for name in expected]
                 export(w.docs, groups, paths)
                 for path, name in zip(paths, expected):
                     with pdf.open(str(path)) as doc:
-                        self.assertEqual(''.join(p.get_text().strip() for p in doc), name)
-            check([w.pages], ['BDAC'])
-            check(split_pages(w.pages, {0, 1, 3}), ['B', 'DA', 'C'])
+                        self.assertEqual(
+                            "".join(p.get_text().strip() for p in doc), name
+                        )
+
+            check([w.pages], ["BDAC"])
+            check(split_pages(w.pages, {0, 1, 3}), ["B", "DA", "C"])
             w.undo()
-            check([w.pages], ['ABCD'])
+            check([w.pages], ["ABCD"])
 
     def test_drag_between_pages(self):
+        from PySide6.QtCore import QPoint, Qt
         from PySide6.QtTest import QTest
-        from PySide6.QtCore import Qt, QPoint
+
         app = QApplication.instance() or QApplication([])
         w = Desk()
         w.show()
-        pages = [(Path('sample.pdf'), i) for i in range(12)]
+        pages = [(Path("sample.pdf"), i) for i in range(12)]
         w.change(pages)
         w.timer.stop()
         app.processEvents()
         grid = w.grid
+
         def rect(i):
             return grid.visualItemRect(grid.item(i))
+
         def drag(src, point):
             view = grid.viewport()
             QTest.mousePress(view, Qt.LeftButton, pos=rect(src).center())
             QTest.mouseMove(view, point)
             QTest.mouseRelease(view, Qt.LeftButton, pos=point)
             app.processEvents()
+
         drag(0, (rect(2).center() + rect(3).center()) / 2)
         self.assertEqual(w.pages[:4], [pages[i] for i in (1, 2, 0, 3)])
         w.undo()

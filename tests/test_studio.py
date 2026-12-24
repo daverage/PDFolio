@@ -9,9 +9,9 @@ from unittest.mock import patch
 import pymupdf as pdf
 from PySide6.QtWidgets import QApplication, QInputDialog
 
-import studio as s
-from app import Desk, export
-from panels import ExportPanel, Health
+from pdfolio import studio as s
+from pdfolio.desktop import Desk, export
+from pdfolio.panels import ExportPanel, Health
 
 
 def sample():

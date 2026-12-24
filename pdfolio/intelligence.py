@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 import numpy as np
 import pymupdf as pdf
 
-import vision
+from pdfolio import vision
 
 STOP = set(
     "and the this that with are from have into has your you can which for will not but was its they page more than their these about our all also may only were would been".split()
@@ -353,7 +353,7 @@ def command(text):
 
 
 def verify(doc, term):
-    import studio
+    from pdfolio import studio
 
     def contains(value):
         return " ".join(term.casefold().split()) in " ".join(value.casefold().split())

@@ -1,7 +1,7 @@
 """Shared desktop appearance and small vector toolbar glyphs."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon, QPainter, QPixmap, QPalette, QColor
+from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 GLYPHS = {
