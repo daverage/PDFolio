@@ -2,6 +2,7 @@ package com.daverage.pdfolio;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -26,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class MainActivity extends Activity {
-    private static final int OPEN = 1, SAVE = 2, SCAN = 3, FOLDER = 4;
+    private static final int OPEN = 1, SAVE = 2, SCAN = 3, FOLDER = 4, TEXT = 5;
     private static final int NAVY = 0xff142641, TEAL = 0xff08786e, MUTED = 0xff51647d;
     private static final int WHITE = Color.WHITE, PALE = 0xffdbf4ef, LIGHT = 0xfff3f6fa;
     private Workspace work;
@@ -35,7 +36,11 @@ public final class MainActivity extends Activity {
     private FrameLayout canvas;
     private LinearLayout welcome, actions, selection;
     private TextView hint;
-    private Button add, scan, more, undo, count, earlier, later, preview, export;
+    private Button add, scan, more, undo, count, earlier, later, tools, preview, export, cancel;
+    private ToolDialogs dialogs;
+    /** A tool waiting for the user to tap the page it applies to. */
+    private Tool choosing;
+    private String textToSave;
     private TextView brand;
     private boolean asking;
     private Updates updates;
@@ -54,6 +59,7 @@ public final class MainActivity extends Activity {
         if (fresh) work = new Workspace(this);
         book = work.book;
         home = saved != null && saved.getBoolean("home");
+        dialogs = new ToolDialogs(this, work);
         layout();
         work.attach(this);
         updates = new Updates(this);
@@ -90,12 +96,16 @@ public final class MainActivity extends Activity {
     /** Back goes to the start screen first, then leaves the app. */
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        if (!home && book.size() > 0) showHome(true);
+        if (choosing != null) {
+            choosing = null;
+            refresh();
+        } else if (!home && book.size() > 0) showHome(true);
         else super.onBackPressed();
     }
 
     private void showHome(boolean show) {
         home = show;
+        choosing = null;
         refresh();
     }
 
@@ -106,7 +116,7 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     private GradientDrawable panel(int fill, int stroke, int radius) {
         GradientDrawable back = new GradientDrawable();
@@ -116,14 +126,14 @@ public final class MainActivity extends Activity {
         return back;
     }
 
-    private LinearLayout row(boolean vertical) {
+    LinearLayout row(boolean vertical) {
         LinearLayout group = new LinearLayout(this);
         group.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         group.setGravity(Gravity.CENTER);
         return group;
     }
 
-    private TextView label(String text, int size, int color, boolean bold) {
+    TextView label(String text, int size, int color, boolean bold) {
         TextView v = new TextView(this);
         v.setText(text);
         v.setTextSize(size);
@@ -133,7 +143,7 @@ public final class MainActivity extends Activity {
         return v;
     }
 
-    private Button button(String text, int background, int color, Runnable action) {
+    Button button(String text, int background, int color, Runnable action) {
         Button b = new Button(this);
         b.setAllCaps(false);
         b.setText(text);
@@ -150,7 +160,7 @@ public final class MainActivity extends Activity {
         return b;
     }
 
-    private void equal(LinearLayout parent, View child) {
+    void equal(LinearLayout parent, View child) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
         params.setMargins(dp(2), dp(3), dp(2), dp(3));
         parent.addView(child, params);
@@ -196,7 +206,20 @@ public final class MainActivity extends Activity {
         hint = label("", 14, MUTED, false);
         hint.setPadding(dp(10), dp(4), dp(10), dp(9));
         hint.setBackgroundColor(LIGHT);
-        root.addView(hint, -1, -2);
+        LinearLayout notice = row(false);
+        notice.setBackgroundColor(LIGHT);
+        notice.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
+        // Not the usual button helper: this one must work while a job is running.
+        cancel = button("Cancel", LIGHT, TEAL, () -> { });
+        cancel.setOnClickListener(v -> {
+            if (work.busy) work.cancelled = true;
+            else {
+                choosing = null;
+                refresh();
+            }
+        });
+        notice.addView(cancel, dp(84), dp(48));
+        root.addView(notice, -1, -2);
 
         canvas = new FrameLayout(this);
         canvas.setBackgroundColor(LIGHT);
@@ -210,7 +233,16 @@ public final class MainActivity extends Activity {
         grid.setPadding(dp(14), dp(6), dp(14), dp(12));
         grid.setAdapter(tiles);
         grid.setOnItemClickListener((parent, view, i, id) -> {
-            if (!work.busy) { book.toggle(i); refresh(); }
+            if (work.busy) return;
+            if (choosing != null) {
+                Tool tool = choosing;
+                choosing = null;
+                refresh();
+                onPage(tool, book.get(i));
+            } else {
+                book.toggle(i);
+                refresh();
+            }
         });
         grid.setOnItemLongClickListener((parent, view, i, id) -> {
             if (work.busy) return false;
@@ -226,30 +258,21 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         welcome = row(true);
-        welcome.setPadding(dp(25), dp(14), dp(25), dp(20));
+        welcome.setPadding(dp(14), dp(8), dp(14), dp(20));
+        welcome.setGravity(Gravity.CENTER_HORIZONTAL);
         scroll.addView(welcome);
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.pdfolio);
-        welcome.addView(logo, dp(88), dp(88));
-        TextView title = label("Make a PDF", 28, NAVY, true);
-        title.setPadding(0, dp(14), 0, dp(6));
-        welcome.addView(title);
-        TextView intro = label("Combine documents, turn photos into a PDF or save just the pages you need.", 16, MUTED, false);
-        intro.setPadding(0, 0, 0, dp(25));
-        welcome.addView(intro);
         resume = button("", NAVY, WHITE, () -> showHome(false));
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, dp(54));
-        gap.bottomMargin = dp(10);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, dp(52));
+        gap.setMargins(dp(4), dp(6), dp(4), dp(8));
         welcome.addView(resume, gap);
         fresh = button("Start a new PDF", 0xffffeded, 0xff972e37, this::startOver);
-        LinearLayout.LayoutParams below = new LinearLayout.LayoutParams(-1, dp(54));
-        below.bottomMargin = dp(24);
+        LinearLayout.LayoutParams below = new LinearLayout.LayoutParams(-1, dp(52));
+        below.setMargins(dp(4), 0, dp(4), dp(8));
         welcome.addView(fresh, below);
-        welcome.addView(button("Choose PDFs", TEAL, WHITE, () -> pick("application/pdf")), -1, dp(54));
-        welcome.addView(new Space(this), 1, dp(10));
-        welcome.addView(button("Choose photos", PALE, TEAL, () -> pick("image/*")), -1, dp(54));
-        welcome.addView(new Space(this), 1, dp(10));
-        welcome.addView(button("Scan with camera", PALE, TEAL, this::scan), -1, dp(54));
+        LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(-1, dp(56));
+        wide.setMargins(dp(4), dp(6), dp(4), 0);
+        welcome.addView(button("Open PDFs or photos", TEAL, WHITE, () -> pick("*/*")), wide);
+        welcome.addView(Home.grid(this, tool -> { if (!work.busy) run(tool); }), -1, -2);
         TextView privacy = label("Processed on this device  ·  No account", 13, MUTED, false);
         privacy.setPadding(0, dp(20), 0, dp(6));
         welcome.addView(privacy);
@@ -269,9 +292,11 @@ public final class MainActivity extends Activity {
         actions.addView(selection, -1, -2);
         LinearLayout bottom = row(false);
         count = button("", WHITE, TEAL, () -> { book.deselect(); refresh(); });
+        tools = button("Tools", PALE, TEAL, this::toolSheet);
         preview = button("Preview", WHITE, NAVY, this::preview);
         export = button("Save PDF", TEAL, WHITE, this::export);
         equal(bottom, count);
+        equal(bottom, tools);
         equal(bottom, preview);
         equal(bottom, export);
         actions.addView(bottom, -1, -2);
@@ -279,7 +304,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
     }
 
-    private void enable(Button button, boolean enabled) {
+    void enable(Button button, boolean enabled) {
         button.setEnabled(enabled);
         button.setAlpha(enabled ? 1f : .42f);
     }
@@ -296,7 +321,8 @@ public final class MainActivity extends Activity {
         grid.setVisibility(empty ? View.GONE : View.VISIBLE);
         actions.setVisibility(empty ? View.GONE : View.VISIBLE);
         selection.setVisibility(editing ? View.VISIBLE : View.GONE);
-        progress.setVisibility(work.busy ? View.VISIBLE : View.INVISIBLE);
+        progress.setVisibility(work.busy ? View.VISIBLE : empty ? View.GONE : View.INVISIBLE);
+        ((View) hint.getParent()).setVisibility(empty && !work.busy ? View.GONE : View.VISIBLE);
         add.setVisibility(empty ? View.GONE : View.VISIBLE);
         scan.setVisibility(empty ? View.GONE : View.VISIBLE);
         more.setVisibility(empty ? View.GONE : View.VISIBLE);
@@ -309,7 +335,10 @@ public final class MainActivity extends Activity {
         enable(earlier, editing && !book.checked(0));
         enable(later, editing && !book.checked(book.size()-1));
         enable(export, !work.busy);
-        hint.setText(work.busy ? "Processing on this device…" : empty ? "" :
+        if (book.size() == 0) choosing = null;
+        cancel.setVisibility(work.busy && work.status != null || choosing != null ? View.VISIBLE : View.GONE);
+        hint.setText(work.busy ? (work.status != null ? work.status : "Processing on this device…")
+            : choosing != null ? "Tap the page to " + (choosing == Tool.SIGN ? "sign" : "redact") : empty ? "" :
             editing ? n + " selected  ·  Hold and drag to move" : "Tap to select  ·  Hold and drag to reorder");
         count.setText(editing ? "Clear (" + n + ")" : book.size() + (book.size() == 1 ? " page" : " pages"));
         count.setClickable(editing);
@@ -317,6 +346,7 @@ public final class MainActivity extends Activity {
         if (!work.busy) {
             work.persist();
             askPassword();
+            runNext();
         }
     }
 
@@ -334,10 +364,104 @@ public final class MainActivity extends Activity {
             if (opened[0]) work.unlock(source, input.getText().toString());
             else {
                 source.file.delete();
+                if (book.size() == 0 && work.locked.isEmpty()) work.next = null;
                 askPassword();
+                runNext();
             }
         });
         dialog.show();
+    }
+
+    /** Runs the tool chosen before its files were picked, once they have all arrived. */
+    private void runNext() {
+        if (work.next == null || work.busy || asking || !work.locked.isEmpty() || book.size() == 0) return;
+        Tool tool = work.next;
+        work.next = null;
+        grid.post(() -> run(tool));
+    }
+
+    private void run(Tool tool) {
+        choosing = null;
+        work.next = null;
+        if (tool == Tool.SCAN) scan();
+        else if (tool == Tool.PHOTOS) pick("image/*");
+        else if (tool == Tool.COMBINE) pick("application/pdf");
+        else if (book.size() == 0) {
+            work.next = tool;
+            pick("*/*");
+        } else {
+            showHome(false);
+            start(tool);
+        }
+    }
+
+    private void start(Tool tool) {
+        switch (tool) {
+            case CLEAN: dialogs.clean(); break;
+            case OCR: dialogs.recognise(); break;
+            case SPLIT: split(); break;
+            case REORDER: message("Hold a page and drag it, or select pages and use Earlier and Later."); break;
+            case INTERLEAVE: dialogs.interleave(); break;
+            case PASSWORD:
+            case SMALLER: export(tool); break;
+            case IMAGES: work.toImages(scope()); break;
+            case TEXT: work.readText(scope()); break;
+            case PICTURES: work.extractPictures(scope()); break;
+            case SIGN:
+            case REDACT:
+                if (book.count() == 1) onPage(tool, book.snapshot(true).get(0));
+                else if (book.size() == 1) onPage(tool, book.get(0));
+                else {
+                    choosing = tool;
+                    refresh();
+                }
+                break;
+            default: throw new IllegalStateException(tool.name());
+        }
+    }
+
+    private List<Book.Page> scope() { return book.snapshot(book.count() > 0); }
+
+    private void onPage(Tool tool, Book.Page page) {
+        if (tool == Tool.SIGN) sign(page);
+        else dialogs.redact(page);
+    }
+
+    private void toolSheet() {
+        Dialog sheet = new Dialog(this, android.R.style.Theme_Material_Light_Dialog_NoActionBar);
+        LinearLayout form = row(true);
+        form.setPadding(dp(10), 0, dp(10), dp(12));
+        TextView applies = label(book.count() > 0 ? "Page tools apply to the " + book.count() + " selected"
+            : "Page tools apply to all pages. Select some to limit them.", 13, MUTED, false);
+        applies.setPadding(0, dp(14), 0, 0);
+        form.addView(applies, -1, -2);
+        form.addView(Home.grid(this, tool -> {
+            sheet.dismiss();
+            run(tool);
+        }), -1, -2);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(LIGHT);
+        scroll.addView(form);
+        sheet.setContentView(scroll);
+        sheet.show();
+        android.view.Window window = sheet.getWindow();
+        window.setGravity(Gravity.BOTTOM);
+        window.setLayout(-1, (int) (getResources().getDisplayMetrics().heightPixels * 0.78));
+    }
+
+    void showText(String text, int without) { dialogs.text(text, without); }
+
+    /** A language arrived: choose it and return to the recognition screen. */
+    void downloaded(Language language) {
+        dialogs.choose(language);
+        if (book.size() > 0 && !home) grid.post(dialogs::recognise);
+        else message(language.name + " is ready");
+    }
+
+    void saveText(String text) {
+        textToSave = text;
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "PDFolio text.txt"), TEXT);
     }
 
     private EditText passwordField(String hint) {
@@ -356,7 +480,7 @@ public final class MainActivity extends Activity {
         return input;
     }
 
-    private View padded(View... children) {
+    View padded(View... children) {
         LinearLayout form = row(true);
         form.setPadding(dp(20), dp(8), dp(20), dp(8));
         for (View child : children) form.addView(child, -1, -2);
@@ -373,21 +497,18 @@ public final class MainActivity extends Activity {
 
     private void menu() {
         PopupMenu menu = new PopupMenu(this, more);
-        String[] items = {"Split…", "Sign selected page", "Duplicate selected", "Insert blank page", "Start over", "Check for updates", "About", "Start screen"};
+        String[] items = {"Duplicate selected", "Insert blank page", "Start over", "Check for updates", "About", "Start screen"};
         // The start screen leads the menu; ids stay with their actions.
         for (int i = 0; i < items.length; i++) menu.getMenu().add(0, i, i == items.length - 1 ? 0 : i + 1, items[i]);
-        menu.getMenu().findItem(1).setEnabled(book.count() == 1);
-        menu.getMenu().findItem(2).setEnabled(book.count() > 0);
+        menu.getMenu().findItem(0).setEnabled(book.count() > 0);
         menu.setOnMenuItemClickListener(item -> {
             if (work.busy) return true;
             switch (item.getItemId()) {
-                case 0: split(); break;
-                case 1: sign(); break;
-                case 2: book.duplicate(); refresh(); break;
-                case 3: work.blank(); break;
-                case 4: startOver(); break;
-                case 5: updates.check(true); break;
-                case 7: showHome(true); break;
+                case 0: book.duplicate(); refresh(); break;
+                case 1: work.blank(); break;
+                case 2: startOver(); break;
+                case 3: updates.check(true); break;
+                case 5: showHome(true); break;
                 default: about();
             }
             return true;
@@ -420,8 +541,7 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Add page", (d, which) -> work.addScan(photo, view.corners())).show();
     }
 
-    private void sign() {
-        Book.Page page = book.snapshot(true).get(0);
+    private void sign(Book.Page page) {
         Views.Pad pad = new Views.Pad(this);
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(MUTED);
@@ -569,8 +689,8 @@ public final class MainActivity extends Activity {
             tile.setBackground(panel(checked ? PALE : WHITE, checked ? TEAL : 0, 14));
             work.render((ImageView)tile.getChildAt(0), page, false);
             ((TextView)tile.getChildAt(1)).setText((checked ? "✓  " : "") + "Page " + (i+1));
-            ((TextView)tile.getChildAt(2)).setText(page.name + " · " + (page.index+1));
-            tile.setContentDescription("Page " + (i+1) + ", " + page.name + ", original page " + (page.index+1)
+            ((TextView)tile.getChildAt(2)).setText(page.name + " · " + (page.shown+1));
+            tile.setContentDescription("Page " + (i+1) + ", " + page.name + ", original page " + (page.shown+1)
                 + (checked ? ", selected" : ", tap to select"));
             return tile;
         }
@@ -608,11 +728,17 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int status, Intent data) {
         super.onActivityResult(code, status, data);
         if (code == SAVE) work.write(status == RESULT_OK && data != null ? data.getData() : null);
-        if (code == OPEN && status == RESULT_OK && data != null) {
-            home = false;
-            receive(data);
+        if (code == OPEN) {
+            if (status == RESULT_OK && data != null) {
+                home = false;
+                receive(data);
+            } else work.next = null;
         }
-        if (code == FOLDER) work.writeSplit(status == RESULT_OK && data != null ? data.getData() : null);
+        if (code == TEXT && status == RESULT_OK && data != null && textToSave != null) {
+            work.saveText(textToSave, data.getData());
+            textToSave = null;
+        }
+        if (code == FOLDER) work.writeFolder(status == RESULT_OK && data != null ? data.getData() : null);
         if (code == SCAN && status == RESULT_OK) {
             home = false;
             work.openCapture(Captures.file(this));
@@ -642,11 +768,15 @@ public final class MainActivity extends Activity {
         draw.run();
     }
 
-    private void export() {
+    private void export() { export(null); }
+
+    /** The preset is the start screen tool that led here, if any. */
+    private void export(Tool preset) {
         boolean partial = book.count() > 0 && book.count() < book.size();
         String[] choices = partial ? new String[]{"All pages (" + book.size() + ")", "Selected pages only (" + book.count() + ")"}
             : new String[]{"All pages (" + book.size() + ")"};
-        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle("Save a new PDF");
+        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(preset == Tool.SMALLER ? "Save a smaller PDF"
+            : preset == Tool.PASSWORD ? "Save with a password" : "Save a new PDF");
         RadioGroup scope = new RadioGroup(this);
         for (int i=0; i<choices.length; i++) {
             RadioButton option = new RadioButton(this);
@@ -660,13 +790,16 @@ public final class MainActivity extends Activity {
         CheckBox smaller = new CheckBox(this);
         smaller.setText("Smaller file (reduces picture quality)");
         smaller.setMinimumHeight(dp(48));
-        EditText password = passwordField("Password (optional)");
+        smaller.setChecked(preset == Tool.SMALLER);
+        EditText password = passwordField(preset == Tool.PASSWORD ? "New password" : "Password (optional)");
         CheckBox share = new CheckBox(this);
         share.setText("Share after saving");
         share.setMinimumHeight(dp(48));
         TextView notice = label("Saves page content only. Comments, links, bookmarks and accessibility tags are omitted. Originals stay unchanged. Without a password here, the new PDF is not protected.", 14, MUTED, false);
         notice.setGravity(Gravity.START);
-        builder.setView(padded(scope, name, smaller, password, share, notice))
+        View[] fields = preset == Tool.PASSWORD ? new View[]{password, scope, name, smaller, share, notice}
+            : new View[]{scope, name, smaller, password, share, notice};
+        builder.setView(padded(fields))
             .setNegativeButton("Cancel", null).setPositiveButton("Choose location", (dialog, which) -> {
                 boolean selected = partial && ((RadioButton)scope.getChildAt(1)).isChecked();
                 work.prepare(selected, fileName(name, selected ? "Extracted pages" : "PDFolio") + ".pdf",
@@ -697,7 +830,7 @@ public final class MainActivity extends Activity {
 
     private void about() {
         new AlertDialog.Builder(this).setTitle("PDFolio for Android")
-            .setMessage("Version " + updates.version() + " preview · Free and open source\n\nPDFolio by Andrzej Marczewski\nGNU AGPL v3\n\ngithub.com/daverage/PDFolio\n\nIncludes PdfBox-Android by Tom Roush, based on Apache PDFBox (Apache 2.0), and Bouncy Castle. Licence notices are bundled with the app.")
+            .setMessage("Version " + updates.version() + " preview · Free and open source\n\nPDFolio by Andrzej Marczewski\nGNU AGPL v3\n\ngithub.com/daverage/PDFolio\n\nIncludes PdfBox-Android by Tom Roush, based on Apache PDFBox (Apache 2.0), Bouncy Castle, and Tesseract4Android with Tesseract, Leptonica and English data. Licence notices are bundled with the app.")
             .setNeutralButton("Check for updates", (d, which) -> updates.check(true))
             .setNegativeButton(updates.automatic() ? "Stop auto-check" : "Auto-check daily",
                 (d, which) -> updates.automatic(!updates.automatic()))

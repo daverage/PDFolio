@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 
+import com.tom_roush.pdfbox.cos.COSArray;
 import com.tom_roush.pdfbox.cos.COSDictionary;
 import com.tom_roush.pdfbox.cos.COSName;
 import com.tom_roush.pdfbox.cos.COSStream;
@@ -25,10 +26,13 @@ import com.tom_roush.pdfbox.util.Matrix;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -178,6 +182,139 @@ final class PdfPages {
         small.recycle();
         full.recycle();
         return result.getCOSObject().getLength() < image.getCOSObject().getLength() ? result : image;
+    }
+
+    /** A word found on a page image. Position and size are fractions of the displayed page. */
+    static final class Word {
+        final String text;
+        final float x, y, width, height;
+
+        Word(String text, float x, float y, float width, float height) {
+            this.text = text;
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    /**
+     * Writes a one-page copy with invisible text over the words, so the page can be searched.
+     * The font is Tesseract's glyphless one: nothing is drawn, and each character code is its own
+     * UTF-16 value, so any script can be searched and copied.
+     */
+    static void searchable(Book.Page entry, List<Word> words, byte[] glyphless, File target) throws IOException {
+        List<Book.Page> one = new ArrayList<>();
+        one.add(entry);
+        File temp = File.createTempFile("plain", ".pdf", target.getParentFile());
+        try {
+            export(one, temp);
+            try (PDDocument pdf = PDDocument.load(temp, scratch(target))) {
+                PDPage page = pdf.getPage(0);
+                PDRectangle box = page.getCropBox();
+                if (page.getResources() == null) page.setResources(new PDResources());
+                COSDictionary resources = page.getResources().getCOSObject();
+                COSDictionary fonts = (COSDictionary) resources.getDictionaryObject(COSName.FONT);
+                COSDictionary copy = fonts == null ? new COSDictionary() : new COSDictionary(fonts);
+                COSName name = COSName.getPDFName("PDFolioText");
+                copy.setItem(name, glyphlessFont(pdf, glyphless));
+                resources.setItem(COSName.FONT, copy);
+                StringBuilder text = new StringBuilder("BT 3 Tr /PDFolioText 1 Tf\n");
+                for (Word word : words) {
+                    StringBuilder codes = new StringBuilder();
+                    for (int i = 0; i < word.text.length(); i++) {
+                        char c = word.text.charAt(i);
+                        if (!Character.isSurrogate(c) && !Character.isISOControl(c)) {
+                            codes.append(String.format("%04X", (int) c));
+                        }
+                    }
+                    if (codes.length() == 0) continue;
+                    // Every character is half a unit wide; stretch the word to its box.
+                    float length = codes.length() / 4 * .5f;
+                    float[] m = Stamp.matrix(word.x, word.y, word.width, word.height, box.getLowerLeftX(),
+                        box.getLowerLeftY(), box.getWidth(), box.getHeight(), page.getRotation());
+                    text.append(String.format(Locale.ROOT, "%.4f %.4f %.4f %.4f %.3f %.3f Tm <%s> Tj\n",
+                        m[0] / length, m[1] / length, m[2], m[3], m[4], m[5], codes));
+                }
+                text.append("ET\n");
+                try (PDPageContentStream content = new PDPageContentStream(
+                        pdf, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
+                    content.appendRawCommands(text.toString());
+                }
+                pdf.save(target);
+            }
+        } finally {
+            temp.delete();
+        }
+    }
+
+    private static COSDictionary glyphlessFont(PDDocument pdf, byte[] program) throws IOException {
+        COSStream file = stream(pdf, program);
+        file.setInt(COSName.getPDFName("Length1"), program.length);
+        byte[] toFirstGlyph = new byte[2 * 65536];
+        for (int i = 1; i < toFirstGlyph.length; i += 2) toFirstGlyph[i] = 1;
+
+        COSDictionary descriptor = dictionary("FontDescriptor", null);
+        descriptor.setItem(COSName.getPDFName("FontName"), COSName.getPDFName("GlyphLessFont"));
+        descriptor.setInt(COSName.getPDFName("Flags"), 5);
+        descriptor.setItem(COSName.getPDFName("FontBBox"), new PDRectangle(0, 0, 500, 1000));
+        descriptor.setInt(COSName.getPDFName("Ascent"), 1000);
+        descriptor.setInt(COSName.getPDFName("Descent"), -1);
+        descriptor.setInt(COSName.getPDFName("CapHeight"), 1000);
+        descriptor.setInt(COSName.getPDFName("ItalicAngle"), 0);
+        descriptor.setInt(COSName.getPDFName("StemV"), 80);
+        descriptor.setItem(COSName.getPDFName("FontFile2"), file);
+
+        COSDictionary system = new COSDictionary();
+        system.setString(COSName.getPDFName("Registry"), "Adobe");
+        system.setString(COSName.getPDFName("Ordering"), "Identity");
+        system.setInt(COSName.getPDFName("Supplement"), 0);
+
+        COSDictionary glyphs = dictionary("Font", "CIDFontType2");
+        glyphs.setItem(COSName.getPDFName("BaseFont"), COSName.getPDFName("GlyphLessFont"));
+        glyphs.setItem(COSName.getPDFName("CIDSystemInfo"), system);
+        glyphs.setItem(COSName.getPDFName("FontDescriptor"), descriptor);
+        glyphs.setItem(COSName.getPDFName("CIDToGIDMap"), stream(pdf, toFirstGlyph));
+        glyphs.setInt(COSName.getPDFName("DW"), 500);
+        COSArray descendants = new COSArray();
+        descendants.add(glyphs);
+
+        COSDictionary font = dictionary("Font", "Type0");
+        font.setItem(COSName.getPDFName("BaseFont"), COSName.getPDFName("GlyphLessFont"));
+        font.setItem(COSName.getPDFName("Encoding"), COSName.getPDFName("Identity-H"));
+        font.setItem(COSName.getPDFName("DescendantFonts"), descendants);
+        font.setItem(COSName.getPDFName("ToUnicode"), stream(pdf, toUnicode()));
+        return font;
+    }
+
+    private static COSDictionary dictionary(String type, String subtype) {
+        COSDictionary result = new COSDictionary();
+        result.setItem(COSName.TYPE, COSName.getPDFName(type));
+        if (subtype != null) result.setItem(COSName.SUBTYPE, COSName.getPDFName(subtype));
+        return result;
+    }
+
+    private static COSStream stream(PDDocument pdf, byte[] data) throws IOException {
+        COSStream stream = pdf.getDocument().createCOSStream();
+        try (OutputStream out = stream.createOutputStream(COSName.FLATE_DECODE)) {
+            out.write(data);
+        }
+        return stream;
+    }
+
+    /** Maps every code to the same UTF-16 value, one high byte per range as the format requires. */
+    private static byte[] toUnicode() {
+        StringBuilder map = new StringBuilder("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+            + "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"
+            + "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n"
+            + "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");
+        for (int high = 0; high < 256; high++) {
+            if (high % 100 == 0) map.append(Math.min(100, 256 - high)).append(" beginbfrange\n");
+            map.append(String.format("<%02X00> <%02XFF> <%02X00>\n", high, high, high));
+            if (high % 100 == 99 || high == 255) map.append("endbfrange\n");
+        }
+        map.append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
+        return map.toString().getBytes(StandardCharsets.US_ASCII);
     }
 
     static void blank(File target, float width, float height) throws IOException {

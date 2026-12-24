@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PDFolio: an offline, local-only visual PDF organiser (PySide6 + PyMuPDF) for macOS/Windows/Linux, plus a separate Android preview app in `android/`. No cloud services or AI models — features must stay fully offline. The one exception is the opt-out update check and user-confirmed install (`pdfolio/updates.py`, Android `Updates.java`); it must send nothing about the user or their documents.
+PDFolio: an offline, local-only visual PDF organiser (PySide6 + PyMuPDF) for macOS/Windows/Linux, plus a separate Android preview app in `android/`. No cloud services or AI models — features must stay fully offline. The exceptions are the opt-out update check and user-confirmed install (`pdfolio/updates.py`, Android `Updates.java`); and, on Android, a user-confirmed download of a pinned OCR language file (`Language.java`); neither may send anything about the user or their documents.
 
 ## Commands
 

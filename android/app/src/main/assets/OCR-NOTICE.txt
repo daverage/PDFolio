@@ -1,0 +1,14 @@
+Text recognition uses:
+
+Tesseract4Android (https://github.com/adaptech-cz/Tesseract4Android), Apache License 2.0
+Tesseract OCR and tessdata_fast language data (https://github.com/tesseract-ocr), Apache License 2.0
+The invisible text font glyphless.ttf is pdf.ttf from Tesseract, Apache License 2.0
+Leptonica (http://leptonica.org), BSD 2-Clause:
+  Copyright (C) 2001-2020 Leptonica. All rights reserved.
+  Redistribution and use in source and binary forms, with or without modification, are permitted
+  provided that the copyright notice, this list of conditions and the following disclaimer are
+  reproduced. THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED.
+libpng (libpng licence) and libjpeg (IJG licence: this software is based in part on the work of the
+Independent JPEG Group).
+
+The Apache License 2.0 text is in PDFBox-LICENSE.txt.

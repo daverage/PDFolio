@@ -21,9 +21,15 @@ final class Book {
     static final class Page {
         final File file;
         final String name;
-        final int index, angle;
+        /** shown is the page number within the original document, which outlives rewritten files. */
+        final int index, angle, shown;
 
         Page(File file, String name, int index, int angle) {
+            this(file, name, index, angle, index);
+        }
+
+        Page(File file, String name, int index, int angle, int shown) {
+            this.shown = shown;
             this.file = file;
             this.name = name;
             this.index = index;
@@ -31,7 +37,7 @@ final class Book {
         }
 
         Page rotated() {
-            return new Page(file, name, index, (angle + 90) % 360);
+            return new Page(file, name, index, (angle + 90) % 360, shown);
         }
     }
 
@@ -127,7 +133,7 @@ final class Book {
         for (int i = 0; i < size(); i++) {
             Page page = get(i);
             if (!selected.contains(page)) continue;
-            Page copy = new Page(page.file, page.name, page.index, page.angle);
+            Page copy = new Page(page.file, page.name, page.index, page.angle, page.shown);
             pages.add(++i, copy);
             copies.add(copy);
         }
@@ -156,6 +162,54 @@ final class Book {
         return true;
     }
 
+    /** Swaps several pages as one undoable step. */
+    void replaceAll(java.util.Map<Page, Page> changes) {
+        if (Collections.disjoint(pages, changes.keySet())) return;
+        remember();
+        for (int i = 0; i < size(); i++) {
+            Page replacement = changes.get(get(i));
+            if (replacement == null) continue;
+            if (selected.remove(get(i))) selected.add(replacement);
+            pages.set(i, replacement);
+        }
+    }
+
+    /**
+     * How many pages are fronts when front and back scans are combined. With exactly two source
+     * files the first is the fronts; otherwise the fronts are the first half.
+     */
+    int fronts() {
+        Set<java.io.File> files = new HashSet<>();
+        for (Page page : pages) files.add(page.file);
+        if (files.size() == 2) {
+            int n = 0;
+            while (n < size() && get(n).file.equals(get(0).file)) n++;
+            boolean together = true;
+            for (int i = n; i < size(); i++) together &= !get(i).file.equals(get(0).file);
+            if (together) return n;
+        }
+        return (size() + 1) / 2;
+    }
+
+    /** Alternates the fronts with the backs that follow them. */
+    void interleave(boolean backsReversed) {
+        if (size() < 3) return;
+        int split = fronts();
+        List<Page> front = new ArrayList<>(pages.subList(0, split));
+        List<Page> back = new ArrayList<>(pages.subList(split, size()));
+        if (backsReversed) Collections.reverse(back);
+        List<Page> result = new ArrayList<>();
+        for (int i = 0; i < Math.max(front.size(), back.size()); i++) {
+            if (i < front.size()) result.add(front.get(i));
+            if (i < back.size()) result.add(back.get(i));
+        }
+        if (result.equals(pages)) return;
+        remember();
+        pages.clear();
+        pages.addAll(result);
+        deselect();
+    }
+
     void clear() {
         pages.clear();
         selected.clear();
@@ -167,7 +221,8 @@ final class Book {
         File temp = new File(target.getPath() + ".tmp");
         try (Writer out = new OutputStreamWriter(Files.newOutputStream(temp.toPath()), StandardCharsets.UTF_8)) {
             for (Page page : pages) {
-                out.write(page.file.getName() + "\t" + page.index + "\t" + page.angle + "\t"
+                String index = page.shown == page.index ? "" + page.index : page.index + ":" + page.shown;
+                out.write(page.file.getName() + "\t" + index + "\t" + page.angle + "\t"
                     + page.name.replaceAll("[\\t\\r\\n]", " ") + "\n");
             }
         }
@@ -186,7 +241,9 @@ final class Book {
                 if (part.length != 4) continue;
                 File file = new File(source.getParentFile(), new File(part[0]).getName());
                 if (!file.isFile()) continue;
-                pages.add(new Page(file, part[3], Integer.parseInt(part[1]), Integer.parseInt(part[2])));
+                String[] index = part[1].split(":", 2);
+                pages.add(new Page(file, part[3], Integer.parseInt(index[0]), Integer.parseInt(part[2]),
+                    Integer.parseInt(index[index.length - 1])));
             }
         } catch (IOException | NumberFormatException ignored) {
             // Keep whatever was read before the damage.

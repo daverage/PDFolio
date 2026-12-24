@@ -1,29 +1,33 @@
 # PDFolio for Android
 
-**0.1 preview · Android 8.0 or later.** A native, offline companion to the desktop app. Free under the same [GNU AGPL v3](../LICENSE) licence. No account, network permission or broad storage permission.
+**Preview · Android 8.0 or later.** A native, offline companion to the desktop app. Free under the same [GNU AGPL v3](../LICENSE) licence. No account or broad storage permission.
 
 ## Try it
 
-[Download the APK](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Android-preview.apk) from the latest release and open it on your Android device. Use a build you trust. If you have a preview older than 0.8.0, save your work and uninstall it first: it was signed with a temporary key.
+[Download the APK](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Android-preview.apk) from the latest release and open it on your Android device. Use a build you trust. If you have a preview older than 0.9.0, save your work and uninstall it first: it was signed with a temporary key.
 
 **Updates:** the app checks GitHub once a day and asks before downloading. The download must match the release checksum, and Android asks you to confirm the install (the first time, it also asks you to allow installs from PDFolio). Choose **Check for updates** in **⋮**, or turn the daily check off in **About PDFolio**.
 
-1. **Choose PDFs**, **Choose photos** or **Scan with camera**. You can also share a PDF or photos to PDFolio from another app. Use **+ Add** and **Scan** to add more. After taking a photo, drag the four corners to the edges of the paper and PDFolio straightens it. Password-protected PDFs ask for their password.
-2. Tap thumbnails to select pages. Hold and drag to the gap between pages, or use **Earlier** and **Later**. **Rotate** turns selected pages clockwise. **Remove** changes the arrangement only. **Undo** restores up to 20 recent changes.
-3. Tap the app icon or press Back to reach the start screen. Your pages are kept, and you can return to them or start a new PDF.
-4. Open **⋮** to split, sign the selected page, duplicate pages, insert a blank page or start over.
-5. **Preview** opens the first selected page or the first page of the document.
-6. **Save PDF** creates a copy. Choose all pages or a selection, name it, and optionally make it smaller or set a password. Enable **Share after saving** to send it to another app.
+The start screen groups the tools by task. Choose one and PDFolio asks for the file it needs, or choose **Open PDFs or photos** first. You can also share a PDF or photos to PDFolio from another app. While editing, the same tools are under **Tools**.
 
-**Split** can start a new file before each selected page, every N pages or at every page. Choose a folder and the files are numbered for you.
+| Group | Tools |
+| --- | --- |
+| **Scan** | **Camera scan** (drag the corners to straighten the page), **Photos to PDF**, **Clean up scan** (remove shadows, boost contrast, black and white, with a preview), **Make searchable** (text recognition; English is built in and 26 other languages can be downloaded) |
+| **Organise** | **Combine PDFs**, **Split** (before selected pages, every N pages or each page), **Reorder pages**, **Fronts + backs** (alternate two one-sided scans) |
+| **Protect** | **Sign** (a picture of your handwriting), **Redact** (black out parts of a page), **Password** (add one, or save without it) |
+| **Save & share** | **Smaller file**, **PDF to images** (one JPEG per page), **Get text** (copy, share or save), **Get pictures** |
+
+Tap thumbnails to select pages; page tools then apply only to those. Hold and drag to reorder, or use **Earlier** and **Later**. **Rotate**, **Remove** and **Undo** (20 steps) work on the arrangement. **⋮** duplicates pages, inserts a blank page or starts over. **Save PDF** creates a new copy.
+
+**Redact** and **Clean up scan** turn the affected pages into pictures. Redaction removes what was under the boxes from that page; duplicates of the page and your original file still contain it, and Undo can bring it back until you close the arrangement. Run **Make searchable** afterwards if you need text.
 
 Your arrangement is kept when you close the app. PDFolio holds working copies, including unlocked copies of protected PDFs, in its private storage until you choose **Start over** (they are cleared the next time the app starts) or uninstall it.
 
-**Sign** places a picture of your handwritten signature on a page. It is not a certificate-based digital signature.
+**Sign** is not a certificate-based digital signature.
 
 ## Scope and privacy
 
-The app organises pages. Page content and drawing resources are copied directly, so searchable pages retain their text. Comments, links, bookmarks and accessibility tags are not kept, and PDF forms are not supported. **Smaller file** re-encodes large pictures at lower quality. Photo and scan pages are downsampled for phone memory. It does not perform OCR, office conversion, redaction or accessibility repairs. Nothing is uploaded; scanning uses your phone's camera app and the network is used only for updates.
+The app organises pages. Page content and drawing resources are copied directly, so searchable pages retain their text. Comments, links, bookmarks and accessibility tags are not kept, and PDF forms are not supported. **Smaller file** re-encodes large pictures at lower quality. Photo and scan pages are downsampled for phone memory. Text recognition makes mistakes, so check anything important. There is no office conversion or accessibility repair. Nothing is uploaded; scanning uses your phone's camera app. The network is used only for updates and for recognition languages you choose to download from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast); each is checked against a pinned SHA-256.
 
 ## Build
 
@@ -33,6 +37,6 @@ Open this directory in Android Studio, or use OpenJDK 17, Gradle 8.9 and Android
 gradle :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The signed development APK is in `app/build/outputs/apk/debug/app-debug.apk`. The [workflow](../.github/workflows/android.yml) also exercises launch, photo conversion, rotation and rendering in an Android emulator.
+The build downloads the English recognition data once and checks its SHA-256. The signed development APK is in `app/build/outputs/apk/debug/app-debug.apk`. The [workflow](../.github/workflows/android.yml) also exercises launch, photo conversion, rotation and rendering in an Android emulator.
 
-The interface uses Android framework views and the system document picker. Rendering uses Android PdfRenderer. Page copying uses [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) by Tom Roush, based on Apache PDFBox. [Apache licence](app/src/main/assets/PDFBox-LICENSE.txt), [notices](app/src/main/assets/PDFBox-NOTICE.txt) and the [Bouncy Castle licence](app/src/main/assets/BouncyCastle-LICENSE.txt) are included in the app. The launcher uses PDFolio’s own icon.
+The interface uses Android framework views and the system document picker. Rendering uses Android PdfRenderer. Page copying uses [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) by Tom Roush, based on Apache PDFBox. [Apache licence](app/src/main/assets/PDFBox-LICENSE.txt), [notices](app/src/main/assets/PDFBox-NOTICE.txt) and the [Bouncy Castle licence](app/src/main/assets/BouncyCastle-LICENSE.txt) are included in the app. Text recognition uses [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android); see its [notices](app/src/main/assets/OCR-NOTICE.txt). The launcher uses PDFolio’s own icon.

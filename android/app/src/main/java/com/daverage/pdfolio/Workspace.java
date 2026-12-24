@@ -3,6 +3,9 @@ package com.daverage.pdfolio;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,11 +14,17 @@ import android.provider.DocumentsContract;
 import android.widget.ImageView;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,6 +38,13 @@ final class Workspace {
     final ArrayDeque<FilesIO.NeedsPassword> locked = new ArrayDeque<>();
     private final List<File> parts = new ArrayList<>();
     private final List<String> partNames = new ArrayList<>();
+    private final Context context;
+    /** A tool chosen on the start screen, to run once its files have arrived. */
+    Tool next;
+    /** Progress of a long job, shown while busy. Null otherwise. */
+    String status;
+    /** A long job checks this between pages. */
+    volatile boolean cancelled;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final LruCache<Book.Page, Bitmap> cache = new LruCache<Book.Page, Bitmap>(12 * 1024 * 1024) {
@@ -42,6 +58,7 @@ final class Workspace {
     private boolean closed;
 
     Workspace(Context context) {
+        this.context = context.getApplicationContext();
         resolver = context.getApplicationContext().getContentResolver();
         // Sources live in app storage so the arrangement is still there after the app is closed.
         folder = new File(context.getFilesDir(), "session");
@@ -56,7 +73,13 @@ final class Workspace {
         File[] files = folder.listFiles();
         if (files != null) for (File file : files) if (!used.contains(file.getName())) file.delete();
         files = exports.listFiles();
-        if (files != null) for (File file : files) file.delete();
+        if (files != null) for (File file : files) delete(file);
+    }
+
+    private static void delete(File file) {
+        File[] inside = file.listFiles();
+        if (inside != null) for (File child : inside) child.delete();
+        file.delete();
     }
 
     void persist() {
@@ -72,6 +95,7 @@ final class Workspace {
         if (busy) return;
         book.clear();
         cache.evictAll();
+        next = null;
         persist();
         worker.execute(() -> {
             File[] files = folder.listFiles();
@@ -117,6 +141,7 @@ final class Workspace {
             if (closed) return;
             Runnable result = () -> {
                 busy = false;
+                status = null;
                 action.run();
                 screen.refresh();
             };
@@ -143,6 +168,7 @@ final class Workspace {
             return () -> {
                 book.add(added);
                 locked.addAll(waiting);
+                if (added.isEmpty() && waiting.isEmpty()) next = null;
                 if (!errors.isEmpty()) screen.message(errors.size() + " file(s) skipped. " + errors.get(0));
             };
         });
@@ -207,7 +233,7 @@ final class Workspace {
         submit(() -> {
             File pdf = File.createTempFile("signed", ".pdf", folder);
             PdfPages.sign(page, signature, box[0], box[1], box[2], box[3], pdf);
-            Book.Page signed = new Book.Page(pdf, page.name, 0, 0);
+            Book.Page signed = new Book.Page(pdf, page.name, 0, 0, page.shown);
             return () -> book.replace(page, signed);
         });
     }
@@ -256,19 +282,23 @@ final class Workspace {
                 files.add(temp);
                 names.add(base + " " + files.size() + ".pdf");
             }
-            return () -> {
-                parts.clear();
-                parts.addAll(files);
-                partNames.clear();
-                partNames.addAll(names);
-                screen.folder();
-            };
+            return chooseFolder(files, names);
         });
     }
 
-    void writeSplit(Uri tree) {
+    private Runnable chooseFolder(List<File> files, List<String> names) {
+        return () -> {
+            parts.clear();
+            parts.addAll(files);
+            partNames.clear();
+            partNames.addAll(names);
+            screen.folder();
+        };
+    }
+
+    void writeFolder(Uri tree) {
         if (parts.isEmpty()) {
-            screen.message("The split was interrupted. Choose Split again.");
+            if (tree != null) screen.message("Saving was interrupted. Please try again.");
             return;
         }
         List<File> files = new ArrayList<>(parts);
@@ -284,7 +314,9 @@ final class Workspace {
             try {
                 Uri directory = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
                 for (; written < files.size(); written++) {
-                    Uri target = DocumentsContract.createDocument(resolver, directory, "application/pdf", names.get(written));
+                    String name = names.get(written);
+                    String type = name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".png") ? "image/png" : "image/jpeg";
+                    Uri target = DocumentsContract.createDocument(resolver, directory, type, name);
                     if (target == null) throw new IOException("Couldn’t create a file there.");
                     FilesIO.save(resolver, files.get(written), target);
                 }
@@ -295,6 +327,204 @@ final class Workspace {
             }
             int total = written;
             return () -> screen.message("Saved " + total + (total == 1 ? " file" : " files"));
+        });
+    }
+
+    private void progress(String text) {
+        main.post(() -> {
+            if (closed || !busy) return;
+            status = text;
+            if (screen != null) screen.refresh();
+        });
+    }
+
+    /** Burns black boxes into a picture of the page, so nothing underneath survives. */
+    void redact(Book.Page page, List<float[]> boxes) {
+        submit(() -> {
+            Bitmap picture = FilesIO.flatten(page);
+            Canvas canvas = new Canvas(picture);
+            Paint black = new Paint();
+            black.setColor(Color.BLACK);
+            for (float[] box : boxes) {
+                canvas.drawRect((float) Math.floor(box[0] * picture.getWidth()),
+                    (float) Math.floor(box[1] * picture.getHeight()),
+                    (float) Math.ceil(box[2] * picture.getWidth()),
+                    (float) Math.ceil(box[3] * picture.getHeight()), black);
+            }
+            Book.Page result = picturePage(picture, page);
+            return () -> {
+                book.replace(page, result);
+                screen.message("Redacted. Check the page, then save a new PDF.");
+            };
+        });
+    }
+
+    private Book.Page picturePage(Bitmap picture, Book.Page original) throws IOException {
+        float[] size = PdfPages.size(original);
+        File pdf = File.createTempFile("flat", ".pdf", folder);
+        FilesIO.bitmapPdf(picture, pdf, size[0], size[1]);
+        picture.recycle();
+        return new Book.Page(pdf, original.name, 0, 0, original.shown);
+    }
+
+    void clean(List<Book.Page> pages, boolean shadows, boolean contrast, boolean mono) {
+        cancelled = false;
+        submit(() -> {
+            Map<Book.Page, Book.Page> changes = new HashMap<>();
+            for (int i = 0; i < pages.size() && !cancelled; i++) {
+                progress("Cleaning page " + (i + 1) + " of " + pages.size() + "…");
+                Bitmap picture = FilesIO.enhance(FilesIO.flatten(pages.get(i)), shadows, contrast, mono);
+                changes.put(pages.get(i), picturePage(picture, pages.get(i)));
+            }
+            return () -> {
+                if (cancelled) screen.message("Cancelled. No pages were changed.");
+                else book.replaceAll(changes);
+            };
+        });
+    }
+
+    /** Adds searchable text to pages that have none. */
+    void recognise(List<Book.Page> pages, Language language) {
+        cancelled = false;
+        submit(() -> {
+            Map<Book.Page, Book.Page> changes = new HashMap<>();
+            int skipped = 0, empty = 0;
+            byte[] font = Ocr.font(context);
+            try (Ocr ocr = new Ocr(context, language)) {
+                for (int i = 0; i < pages.size() && !cancelled; i++) {
+                    progress("Reading page " + (i + 1) + " of " + pages.size() + "…");
+                    Book.Page page = pages.get(i);
+                    if (!textOf(Collections.singletonList(page)).get(0).isEmpty()) {
+                        skipped++;
+                        continue;
+                    }
+                    Bitmap picture = FilesIO.flatten(page);
+                    List<PdfPages.Word> words = ocr.words(picture);
+                    picture.recycle();
+                    if (words.isEmpty()) {
+                        empty++;
+                        continue;
+                    }
+                    File pdf = File.createTempFile("text", ".pdf", folder);
+                    PdfPages.searchable(page, words, font, pdf);
+                    changes.put(page, new Book.Page(pdf, page.name, 0, 0, page.shown));
+                }
+            }
+            String report = changes.size() + (changes.size() == 1 ? " page" : " pages") + " now searchable"
+                + (skipped > 0 ? " · " + skipped + " already had text" : "")
+                + (empty > 0 ? " · no text found on " + empty : "");
+            return () -> {
+                if (cancelled) screen.message("Cancelled. No pages were changed.");
+                else {
+                    book.replaceAll(changes);
+                    screen.message(report);
+                }
+            };
+        });
+    }
+
+    void download(Language language) {
+        cancelled = false;
+        submit(() -> {
+            progress("Downloading " + language.name + "…");
+            boolean done = language.download(context, () -> cancelled,
+                percent -> progress("Downloading " + language.name + "… " + percent + "%"));
+            return () -> {
+                if (done) screen.downloaded(language);
+                else screen.message("Download cancelled");
+            };
+        });
+    }
+
+    private List<String> textOf(List<Book.Page> pages) throws IOException {
+        File temp = File.createTempFile("read", ".pdf", exports);
+        try {
+            PdfPages.export(pages, temp);
+            return Extract.text(temp);
+        } finally {
+            temp.delete();
+        }
+    }
+
+    void readText(List<Book.Page> pages) {
+        submit(() -> {
+            StringBuilder all = new StringBuilder();
+            int missing = 0;
+            for (String text : textOf(pages)) {
+                if (text.isEmpty()) missing++;
+                else all.append(all.length() == 0 ? "" : "\n\n").append(text);
+            }
+            int without = missing;
+            return () -> screen.showText(all.toString(), without);
+        });
+    }
+
+    void saveText(String text, Uri uri) {
+        submit(() -> {
+            try (OutputStream out = resolver.openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("The file provider is unavailable.");
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+            return () -> screen.message("Text saved");
+        });
+    }
+
+    /** One JPEG per page, at about 200 dpi. */
+    void toImages(List<Book.Page> pages) {
+        cancelled = false;
+        submit(() -> {
+            List<File> files = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            for (int i = 0; i < pages.size() && !cancelled; i++) {
+                progress("Drawing page " + (i + 1) + " of " + pages.size() + "…");
+                Bitmap picture = FilesIO.flatten(pages.get(i));
+                File file = File.createTempFile("image", ".jpg", exports);
+                try (OutputStream out = new FileOutputStream(file)) {
+                    picture.compress(Bitmap.CompressFormat.JPEG, 92, out);
+                }
+                picture.recycle();
+                files.add(file);
+                names.add("Page " + (i + 1) + ".jpg");
+            }
+            if (!cancelled) return chooseFolder(files, names);
+            for (File file : files) file.delete();
+            return () -> screen.message("Cancelled");
+        });
+    }
+
+    void extractPictures(List<Book.Page> pages) {
+        submit(() -> {
+            File temp = File.createTempFile("read", ".pdf", exports);
+            File pictures = new File(exports, "pictures-" + System.nanoTime());
+            pictures.mkdirs();
+            List<File> files;
+            try {
+                PdfPages.export(pages, temp);
+                files = Extract.pictures(temp, pictures);
+            } finally {
+                temp.delete();
+            }
+            if (files.isEmpty()) return () -> screen.message("No pictures found on these pages.");
+            List<String> names = new ArrayList<>();
+            for (File file : files) names.add(file.getName());
+            return chooseFolder(files, names);
+        });
+    }
+
+    /** Shows what scan cleanup would do, on a small copy of the page. */
+    void preview(ImageView view, Book.Page page, boolean shadows, boolean contrast, boolean mono) {
+        Object request = new Object();
+        view.setTag(request);
+        worker.execute(() -> {
+            if (view.getTag() != request) return;
+            try {
+                Bitmap picture = FilesIO.enhance(FilesIO.render(page, 1000), shadows, contrast, mono);
+                main.post(() -> {
+                    if (view.getTag() == request) view.setImageBitmap(picture);
+                });
+            } catch (Exception | OutOfMemoryError error) {
+                main.post(() -> view.setImageResource(android.R.drawable.ic_dialog_alert));
+            }
         });
     }
 

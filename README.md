@@ -24,9 +24,9 @@ The desktop downloads include English OCR data and the Python runtime. [Source c
 
 The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check a download against **SHA256SUMS.txt** using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
 
-**Updates.** From 0.8.0 each app checks GitHub once a day for a newer version and asks before installing it. The check sends nothing about you or your documents, and you can turn it off (**More** on desktop, **About PDFolio** on Android). It is the only thing PDFolio uses the network for.
+**Updates.** From 0.9.0 each app checks GitHub once a day for a newer version and asks before installing it. The check sends nothing about you or your documents, and you can turn it off (**More** on desktop, **About PDFolio** on Android). Apart from that, the only network use is on Android, when you choose to download another text recognition language.
 
-The Android preview covers everyday page work: scan with the camera, combine PDFs and photos, reorder, split, sign, shrink and password-protect, then save or share. See the [Android notes](android/README.md).
+The Android preview covers everyday page work: scan with the camera, clean up and make scans searchable, combine, reorder and split, sign, redact and password-protect, then save as PDF, images or text. See the [Android notes](android/README.md).
 
 ## What it does
 

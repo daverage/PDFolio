@@ -137,6 +137,13 @@ final class FilesIO {
 
     /** One page, long side A4 length, holding the picture as a JPEG on white. */
     static void bitmapPdf(Bitmap bitmap, File output) throws IOException {
+        float scale = 842f / Math.max(bitmap.getWidth(), bitmap.getHeight());
+        bitmapPdf(bitmap, output, Math.max(1, Math.round(bitmap.getWidth() * scale)),
+            Math.max(1, Math.round(bitmap.getHeight() * scale)));
+    }
+
+    /** One page of the given size in points. */
+    static void bitmapPdf(Bitmap bitmap, File output, float width, float height) throws IOException {
         Bitmap flat = bitmap;
         if (bitmap.hasAlpha()) {
             flat = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
@@ -146,9 +153,6 @@ final class FilesIO {
             // Otherwise the encoder adds a needless transparency mask.
             flat.setHasAlpha(false);
         }
-        float scale = 842f / Math.max(flat.getWidth(), flat.getHeight());
-        float width = Math.max(1, Math.round(flat.getWidth() * scale));
-        float height = Math.max(1, Math.round(flat.getHeight() * scale));
         try (PDDocument pdf = new PDDocument()) {
             PDPage page = new PDPage(new PDRectangle(width, height));
             pdf.addPage(page);
@@ -201,6 +205,26 @@ final class FilesIO {
             image.recycle();
             return turned;
         }
+    }
+
+    /** The page as seen, at 200 dpi, limited to what phone memory can hold. */
+    static Bitmap flatten(Book.Page entry) throws IOException {
+        float[] size = PdfPages.size(entry);
+        return render(entry, Math.min(2600, Math.round(Math.max(size[0], size[1]) * 200 / 72)));
+    }
+
+    /** Applies scan cleanup, returning a new bitmap and recycling the old one. */
+    static Bitmap enhance(Bitmap picture, boolean shadows, boolean contrast, boolean mono) {
+        int w = picture.getWidth(), h = picture.getHeight();
+        int[] pixels = new int[w * h];
+        picture.getPixels(pixels, 0, w, 0, 0, w, h);
+        picture.recycle();
+        Enhance.apply(pixels, w, h, shadows, contrast, mono);
+        Bitmap result = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888);
+        Bitmap opaque = result.copy(Bitmap.Config.ARGB_8888, true);
+        opaque.setHasAlpha(false);
+        result.recycle();
+        return opaque;
     }
 
     static void save(ContentResolver resolver, File file, Uri uri) throws IOException {

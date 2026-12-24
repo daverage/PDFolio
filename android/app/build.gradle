@@ -7,6 +7,26 @@ def version = rootProject.file("../VERSION").text.trim()
 def (major, minor, patch) = version.tokenize(".")*.toInteger()
 // A stable key lets an installed app accept later updates. Without it, builds use the debug key.
 def keystore = System.getenv("ANDROID_KEYSTORE")
+// English OCR data, the same pinned file the desktop builds bundle. Fetched once, never committed.
+def ocrAssets = layout.buildDirectory.dir("ocr-assets").get().asFile
+def fetchOcrData = tasks.register("fetchOcrData") {
+    def target = new File(ocrAssets, "tessdata/eng.traineddata")
+    def digest = { File file ->
+        java.security.MessageDigest.getInstance("SHA-256").digest(file.bytes).encodeHex().toString()
+    }
+    def expected = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+    outputs.file(target)
+    outputs.upToDateWhen { target.isFile() && digest(target) == expected }
+    doLast {
+        target.parentFile.mkdirs()
+        new URL("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata")
+            .withInputStream { input -> target.withOutputStream { it << input } }
+        if (digest(target) != expected) {
+            target.delete()
+            throw new GradleException("OCR data does not match its checksum")
+        }
+    }
+}
 
 android {
     namespace "com.daverage.pdfolio"
@@ -19,6 +39,8 @@ android {
         versionCode major * 10000 + minor * 100 + patch
         versionName version
         testInstrumentationRunner "com.daverage.pdfolio.DeviceCheck"
+        // Phones, plus x86_64 for emulators. Each extra one adds the OCR engine again.
+        ndk.abiFilters "arm64-v8a", "armeabi-v7a", "x86_64"
     }
     signingConfigs {
         release {
@@ -39,11 +61,15 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    sourceSets.main.assets.srcDir ocrAssets
     testOptions.unitTests.returnDefaultValues = true
     packaging.resources.excludes += ["META-INF/versions/**/OSGI-INF/MANIFEST.MF"]
 }
 
+tasks.named("preBuild") { dependsOn fetchOcrData }
+
 dependencies {
+    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"
     implementation "com.tom-roush:pdfbox-android:2.0.27.0"
     testImplementation "junit:junit:4.13.2"
 }
