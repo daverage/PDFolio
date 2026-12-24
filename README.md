@@ -11,23 +11,29 @@ Drop in PDFs or photos, move thumbnails into order and export a new document. PD
 
 ![PDFolio showing ten pages from a sample coastal study with pages two and three selected](assets/workspace.png)
 
-## Android preview
-
-[PDFolio for Android](android/README.md) combines PDFs and photos, reorders, rotates and extracts pages, then saves or shares a copy. It runs locally on Android 8.0 and later. [Android preview builds](https://github.com/daverage/PDFolio/actions/workflows/android.yml) are separate from the desktop release.
-
 ## Download
-
-Choose a build from the [latest release](https://github.com/daverage/PDFolio/releases/latest). The desktop downloads include English OCR data and the Python runtime.
 
 | Platform | Download | Install |
 | --- | --- | --- |
-| macOS · Apple Silicon | [DMG](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-macOS-arm64.dmg) | Quit the old app. Open the image and drag PDFolio into Applications. |
-| Windows · x64 | [ZIP](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Windows-x64.zip) | Extract the entire folder, then open PDFolio.exe. Keep the supporting files beside it. |
-| Linux · x64 | [tar.gz](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Linux-x64.tar.gz) | Extract the archive and run `./PDFolio/PDFolio` from a desktop session. Built on Ubuntu 22.04. |
+| macOS · Apple Silicon | [**DMG**](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-macOS-arm64.dmg) | Open the image and drag PDFolio into Applications. |
+| Windows · x64 | [**ZIP**](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Windows-x64.zip) | Extract the entire folder, then open PDFolio.exe. Keep the supporting files beside it. |
+| Linux · x64 | [**tar.gz**](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Linux-x64.tar.gz) | Extract the archive and run `./PDFolio/PDFolio` from a desktop session. Built on Ubuntu 22.04. |
+| Android 8.0+ · preview | [**Build artifacts**](https://github.com/daverage/PDFolio/actions/workflows/android.yml) | Sign in to GitHub, open the latest successful run and download the APK. See [Android notes](android/README.md). |
 
-The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check the download against **SHA256SUMS.txt** on the release page using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
+The desktop downloads include English OCR data and the Python runtime. [Source code](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-source.zip), [checksums](https://github.com/daverage/PDFolio/releases/latest/download/SHA256SUMS.txt) and notes are on the [release page](https://github.com/daverage/PDFolio/releases/latest).
 
-**New in 0.6** · [Convert and extract](docs/GUIDE.md#convert-and-extract) turns PDFs into editable Word paragraphs and Excel tables, exports plain text and saves embedded pictures ([design and tests](docs/CONVERSION.md)). [Offline Assist](docs/GUIDE.md#offline-assist) has a larger, searchable tool catalogue, and [Fix accessibility](docs/GUIDE.md#fix-accessibility) lets you review headings, image descriptions and reading order on supported PDFs. Everything runs locally for free. No Microsoft Office installation is required.
+The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check a download against **SHA256SUMS.txt** using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
+
+The Android preview organises pages only: combine PDFs and photos, reorder, rotate and extract, then save or share a copy.
+
+## What it does
+
+- **Organise** pages from PDFs and photos: merge, split, reorder, rotate, crop and extract.
+- **Clean up scans** and make them searchable with offline OCR.
+- **[Convert and extract](docs/GUIDE.md#convert-and-extract)** editable Word paragraphs, Excel tables, plain text and embedded pictures. No Microsoft Office needed ([design and tests](docs/CONVERSION.md)).
+- **[Assist](docs/GUIDE.md#offline-assist)** finds possible duplicates, blank pages and sensitive text from plain-English requests.
+- **[Fix accessibility](docs/GUIDE.md#fix-accessibility)** lets you review headings, image descriptions and reading order on supported PDFs.
+- **Export** with compression, page numbers, metadata removal and password protection.
 
 ## First document
 
@@ -43,7 +49,7 @@ The macOS build uses ad hoc signing and is not notarised. The Windows build is u
 | **Document health** | Inspect tags, language, titles and document structure. Export a report or run an optional PDF/UA check. |
 | **Export PDF** | Compare adaptive compression settings, try a file-size target, number pages and set AES-256 password protection. |
 
-**[Read the user guide](docs/GUIDE.md)** for detailed workflows, supported checks and optional integrations. Existing Folio projects keep the `.folio` extension. Add the unchanged originals before opening a project. Project files contain plain-text editing instructions and source names, so treat them as private.
+**[Read the user guide](docs/GUIDE.md)** for detailed workflows, supported checks and optional integrations. To reopen a saved `.folio` project, first add the same unchanged original files. Project files contain plain-text editing instructions and source names, so treat them as private.
 
 ### Before sharing
 
