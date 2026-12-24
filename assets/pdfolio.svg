@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+ <defs>
+  <linearGradient id="tile" x2=".8" y2="1"><stop stop-color="#29466d"/><stop offset="1" stop-color="#0c1834"/></linearGradient>
+  <linearGradient id="paper" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dae9fc"/></linearGradient>
+  <linearGradient id="leaf" x2=".5" y2="1"><stop stop-color="#63efd0"/><stop offset="1" stop-color="#09a99e"/></linearGradient>
+ </defs>
+ <rect x="21" y="21" width="470" height="470" rx="109" fill="url(#tile)"/>
+ <rect x="89" y="126" width="212" height="270" rx="26" transform="rotate(-14 195 261)" fill="#6188ce"/>
+ <rect x="128" y="109" width="218" height="288" rx="25" transform="rotate(-6 237 253)" fill="url(#leaf)"/>
+ <path d="M203 91h105l85 85v204a25 25 0 0 1-25 25H203a25 25 0 0 1-25-25V116a25 25 0 0 1 25-25" fill="url(#paper)"/>
+ <path d="M308 91v62a23 23 0 0 0 23 23h62" fill="#94b9e5"/>
+ <path d="M232 339V200h66a52 52 0 0 1 0 104h-26v35zm40-104v34h24a17 17 0 0 0 0-34z" fill-rule="evenodd" fill="#0e726c"/>
+ <path d="M308 394v-70h45v70l-22-15z" fill="#fc6858"/>
+</svg>
