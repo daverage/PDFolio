@@ -1,11 +1,13 @@
 ## PDFolio 0.6.0
 
-- **Convert and extract:** turn PDFs into editable Word paragraphs and Excel tables, export plain text and save embedded pictures.
-- **Offline Assist:** a searchable tool catalogue, page ranges and a guided accessibility review.
-- **Fix accessibility:** review suggested properties and headings, edit image descriptions and reading order on supported PDFs, then recheck a saved copy.
-- Clearer page navigation in Document health and Assist.
+PDFolio is a visual PDF organiser for macOS, Windows and Linux. Your files stay on your computer: no account, cloud service or AI model is required.
 
-The [Android preview](https://github.com/daverage/PDFolio/blob/v0.6.0/android/README.md) is built separately and is not attached to this release.
+- **Organise:** merge, split, reorder, rotate, crop and extract pages from PDFs and photos.
+- **Clean up scans:** straighten them and make them searchable with offline English OCR.
+- **Convert and extract:** editable Word paragraphs, Excel tables, plain text and embedded pictures.
+- **Assist:** find possible duplicates, blank pages and sensitive text from plain-English requests.
+- **Fix accessibility:** review headings, image descriptions and reading order on supported PDFs.
+- **Export:** compression, page numbers, metadata removal and password protection.
 
 ### Pick a download
 
@@ -15,7 +17,7 @@ The [Android preview](https://github.com/daverage/PDFolio/blob/v0.6.0/android/RE
 | **PDFolio-Windows-x64.zip** | Extract the entire folder and launch PDFolio.exe. |
 | **PDFolio-Linux-x64.tar.gz** | Extract and run `./PDFolio/PDFolio`. Built on Ubuntu 22.04. |
 
-The Mac app is ad hoc signed and not notarised. Windows binaries are unsigned. SHA256SUMS.txt contains checksums for the named downloads. PDFolio-source.zip contains the source and licences.
+The Mac app is ad hoc signed and not notarised. Windows binaries are unsigned. SHA256SUMS.txt contains checksums for the named downloads. PDFolio-source.zip contains the source and licences. The [Android preview](https://github.com/daverage/PDFolio/blob/main/android/README.md) is built separately and is not attached to this release.
 
 Keep your original documents. To resume a saved project, add the same original files and open the .folio file from More. Review redactions and document health results manually. The optional veraPDF and pyHanko tools are not included.
 
