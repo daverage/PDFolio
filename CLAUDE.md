@@ -26,6 +26,7 @@ Android (`android/`): OpenJDK 17, Gradle 8.9, SDK 35, `ANDROID_HOME` set; `gradl
 
 - `app.py` → `pdfolio.desktop.main()` (calls `freeze_support()` first; Assist uses multiprocessing, which must work in frozen builds). `--self-test` lives in `desktop.main`.
 - `desktop.py`: main window `Desk` and thumbnail `Grid`; the arrangement of pages from source documents. Dialogs (`ExportPanel`, `Health`, preview, redact, signing) are in `panels.py`; shared look/icons in `interface.py`.
+- `imports.py` / Android `TextPdf.java`: turning added files into pages. Office files need an installed LibreOffice on desktop; Android hands Word documents on to be printed.
 - `printing.py` / Android `Printing.java`: "Print to PDFolio". The printing app does the layout; PDFolio only receives a PDF (macOS PDF Services link, a Windows "Microsoft Print to PDF" printer on a file port, an Android print service).
 - `studio.py`: core PDF processing. Editing produces new pages; source documents are never modified.
 - `recipes.py`: `.folio` project files — plain-text, source-based edit instructions; projects must never open external paths.

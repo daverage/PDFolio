@@ -1,3 +1,4 @@
+import functools
 import hashlib
 import itertools
 import sys
@@ -29,7 +30,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pdfolio import ROOT, __version__, assist, interface, printing, recipes, studio, updates
+from pdfolio import (
+    ROOT,
+    __version__,
+    assist,
+    imports,
+    interface,
+    printing,
+    recipes,
+    studio,
+    updates,
+)
 from pdfolio.panels import ExportPanel, Health, busy, preview, redact, sign_pdf
 
 
@@ -269,7 +280,7 @@ class Desk(QWidget):
         self.welcome.setPixmap(QIcon(str(ICON)).pixmap(104, 104))
         center.addWidget(self.welcome, alignment=Qt.AlignCenter)
         center.addSpacing(12)
-        title = QLabel("Drop PDFs or images here")
+        title = QLabel("Drop files here")
         title.setObjectName("title")
         center.addWidget(title, alignment=Qt.AlignCenter)
         center.addWidget(
@@ -280,7 +291,7 @@ class Desk(QWidget):
         pick = button(center, "Choose files…", self.choose, True)
         center.setAlignment(pick, Qt.AlignCenter)
         center.addSpacing(10)
-        formats = QLabel("PDF, JPG and PNG   ·   Processed on this device")
+        formats = QLabel("PDF, images, text and Office files   ·   Processed on this device")
         formats.setObjectName("hint")
         center.addWidget(formats, alignment=Qt.AlignCenter)
         center.addSpacing(24)
@@ -451,7 +462,7 @@ class Desk(QWidget):
                 self,
                 "Add files",
                 "",
-                "PDF and images (*.pdf *.PDF *.jpg *.JPG *.jpeg *.JPEG *.png *.PNG)",
+                imports.file_filter(),
             )[0]
         )
 
@@ -470,13 +481,8 @@ class Desk(QWidget):
             path = Path(name).resolve()
             try:
                 if path not in self.docs:
-                    ext = path.suffix.lower()
-                    if ext not in (".jpg", ".jpeg", ".png", ".pdf"):
-                        raise ValueError("Choose a PDF, JPEG or PNG.")
                     raw = path.read_bytes()
-                    doc = pdf.open(stream=raw, filetype=ext[1:])
-                    if ext != ".pdf":
-                        doc = pdf.open(stream=doc.convert_to_pdf())
+                    doc = busy(functools.partial(imports.load, path, raw))
                     if doc.needs_pass:
                         password, ok = QInputDialog.getText(
                             self, "Protected PDF", path.name, QLineEdit.Password

@@ -78,7 +78,14 @@ Desktop copies of printed documents are removed after a week, so export anything
 
 ## Arrange
 
-Drop PDFs, JPEGs and PNGs on the window or choose Add files. Drag a page to the green line. Shift selects a range and Command (Ctrl on Windows/Linux) adds individual pages. Double-click to preview. Use Rotate, Earlier, Later, Remove, Undo and Redo or open **More** for the following actions.
+Drop files on the window or choose Add files. PDFolio takes:
+
+- PDFs and images (JPEG, PNG, GIF, BMP, TIFF).
+- Text, Markdown, CSV and log files, set as A4 pages in plain type. Markdown is not formatted.
+- SVG, EPUB, XPS and comic archives (CBZ).
+- Word, Excel, PowerPoint, OpenDocument and RTF files, **if [LibreOffice](https://www.libreoffice.org/) is installed**. It does the conversion on your computer, and the layout can differ slightly from Microsoft Office. Without it, open the file in its own app and [print to PDFolio](#print-to-pdfolio).
+
+ Drag a page to the green line. Shift selects a range and Command (Ctrl on Windows/Linux) adds individual pages. Double-click to preview. Use Rotate, Earlier, Later, Remove, Undo and Redo or open **More** for the following actions.
 
 - Duplicate pages, add a blank after the selection, reverse a range or the whole document, select odd or even pages, and rotate left.
 - Interleave exactly two sources before other edits. Reverse the second stack if your scanner delivered the backs last-to-first.

@@ -175,6 +175,16 @@ final class Workspace {
         });
     }
 
+    /** Text shared on its own, without a file. */
+    void addText(String text) {
+        submit(() -> {
+            File file = File.createTempFile("text", ".pdf", folder);
+            TextPdf.write(text, file);
+            List<Book.Page> added = PdfPages.inspect(file, "Shared text");
+            return () -> book.add(added);
+        });
+    }
+
     /** Takes in whatever has been printed to PDFolio since last time. */
     boolean printed() {
         File[] waiting = Printing.inbox(context).listFiles((dir, name) -> name.endsWith(".pdf"));

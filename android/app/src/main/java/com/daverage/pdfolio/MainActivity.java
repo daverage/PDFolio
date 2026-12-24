@@ -272,7 +272,7 @@ public final class MainActivity extends Activity {
         welcome.addView(fresh, below);
         LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(-1, dp(56));
         wide.setMargins(dp(4), dp(6), dp(4), 0);
-        welcome.addView(button("Open PDFs or photos", TEAL, WHITE, () -> pick("*/*")), wide);
+        welcome.addView(button("Open files", TEAL, WHITE, () -> pick("*/*")), wide);
         // Takes any spare height, so the tiles fill a tall screen.
         welcome.addView(Home.grid(this, tool -> { if (!work.busy) run(tool); }), new LinearLayout.LayoutParams(-1, -2, 1));
         welcome.addView(button("About PDFolio", 0x00000000, TEAL, this::about));
@@ -600,7 +600,8 @@ public final class MainActivity extends Activity {
     private void pick(String mime) {
         Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType(mime).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        if (mime.equals("*/*")) open.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
+        if (mime.equals("*/*")) open.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*",
+            "text/plain", "text/markdown", "text/csv", "text/comma-separated-values", DOC, DOCX});
         startActivityForResult(open, OPEN);
     }
 
@@ -622,8 +623,42 @@ public final class MainActivity extends Activity {
             Uri stream = data.getParcelableExtra(Intent.EXTRA_STREAM);
             if (stream != null) files.add(stream);
         }
-        if (files.isEmpty()) message("Choose a PDF or image from Files.");
-        else work.add(files);
+        if (files.isEmpty()) {
+            CharSequence text = data.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (text != null) work.addText(text.toString());
+            else message("Choose a PDF, image or text file from Files.");
+            return;
+        }
+        Uri word = null;
+        for (int i = files.size() - 1; i >= 0; i--) {
+            if (isWord(files.get(i))) word = files.remove(i);
+        }
+        if (!files.isEmpty()) work.add(files);
+        else work.next = null;
+        if (word != null) openElsewhere(word);
+    }
+
+    private static final String DOC = "application/msword";
+    private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    private boolean isWord(Uri uri) {
+        String type = getContentResolver().getType(uri);
+        return DOC.equals(type) || DOCX.equals(type);
+    }
+
+    /** Only the app that lays a Word document out can turn it into a faithful PDF. */
+    private void openElsewhere(Uri document) {
+        new AlertDialog.Builder(this).setTitle("Print it to PDFolio")
+            .setMessage("A Word document keeps its layout only when an app such as Word or Docs makes the PDF. Open it there, choose Print, then pick PDFolio.\n\nPDFolio must be switched on in the printing settings: ⋮ → Print to PDFolio.")
+            .setPositiveButton("Open document", (d, which) -> {
+                Intent view = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(document, getContentResolver().getType(document))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                view.setClipData(ClipData.newRawUri("Document", document));
+                try { startActivity(Intent.createChooser(view, "Open with")); }
+                catch (RuntimeException e) { message("Open the document from Files."); }
+            })
+            .setNegativeButton("Close", null).show();
     }
 
     @Override protected void onActivityResult(int code, int status, Intent data) {

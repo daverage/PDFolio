@@ -20,6 +20,8 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream;
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory;
 
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -67,6 +69,13 @@ final class FilesIO {
                 input = File.createTempFile("photo", ".pdf", dir);
                 try { photoPdf(photo, input, bounds); }
                 finally { photo.delete(); }
+            } else if (TextPdf.accepts(resolver.getType(uri), name) && !isPdf(input)) {
+                File text = input;
+                input = File.createTempFile("text", ".pdf", dir);
+                try {
+                    if (text.length() > 2_000_000) throw new IOException("That text file is too long.");
+                    TextPdf.write(TextPdf.decode(Files.readAllBytes(text.toPath())), input);
+                } finally { text.delete(); }
             }
             List<Book.Page> result;
             try {
@@ -88,6 +97,14 @@ final class FilesIO {
             return result;
         } finally {
             if (!keep) input.delete();
+        }
+    }
+
+    private static boolean isPdf(File file) throws IOException {
+        byte[] head = new byte[1024];
+        try (InputStream in = new FileInputStream(file)) {
+            int n = in.read(head);
+            return n > 0 && new String(head, 0, n, StandardCharsets.ISO_8859_1).contains("%PDF-");
         }
     }
 

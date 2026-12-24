@@ -25,6 +25,10 @@ Your arrangement is kept when you close the app. PDFolio holds working copies, i
 
 **Sign** is not a certificate-based digital signature.
 
+## Share files to PDFolio
+
+Share a PDF, image, text file or a piece of selected text to PDFolio and it arrives as pages. A shared Word document can't be converted faithfully by PDFolio, so it offers to open it in another app for you to print to PDFolio. Excel and PowerPoint files are not accepted; print those from their own apps.
+
 ## Print to PDFolio
 
 Choose **⋮ → Print to PDFolio** and switch PDFolio on in Android's printing settings. Then use **Print** in any app, pick **PDFolio** and tap the notification. The page keeps that app's layout. The printed file stays on the device.
