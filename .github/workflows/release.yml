@@ -56,6 +56,7 @@ jobs:
           ruff format --check .
           python -m unittest -v
           python build.py
+          python tests/check_frozen_update.py
           mkdir -p release
       - name: Verify and archive Linux application
         if: runner.os == 'Linux'
@@ -108,16 +109,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
-      - name: Build and test
+      - name: Build, test and sign
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: pdfolio
         run: |
+          # Installed apps only accept updates signed with the same key, so never publish without it.
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Android signing secrets are missing"; exit 1; }
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
           sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
           yes | "$sdkmanager" --licenses > /dev/null || true
           "$sdkmanager" "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0"
-          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease
           mkdir ../release
-          cp app/build/outputs/apk/debug/app-debug.apk ../release/PDFolio-Android-preview.apk
+          cp app/build/outputs/apk/release/app-release.apk ../release/PDFolio-Android-preview.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify ../release/PDFolio-Android-preview.apk
+          rm "$ANDROID_KEYSTORE"
       - uses: actions/upload-artifact@v6
         with:
           name: PDFolio-Android

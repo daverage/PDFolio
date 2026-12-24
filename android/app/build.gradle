@@ -2,6 +2,12 @@ plugins {
     id "com.android.application" version "8.7.0"
 }
 
+// One version number for every platform, from the VERSION file at the repository root.
+def version = rootProject.file("../VERSION").text.trim()
+def (major, minor, patch) = version.tokenize(".")*.toInteger()
+// A stable key lets an installed app accept later updates. Without it, builds use the debug key.
+def keystore = System.getenv("ANDROID_KEYSTORE")
+
 android {
     namespace "com.daverage.pdfolio"
     compileSdk 35
@@ -10,9 +16,24 @@ android {
         applicationId "com.daverage.pdfolio"
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName "0.3.0-preview"
+        versionCode major * 10000 + minor * 100 + patch
+        versionName version
         testInstrumentationRunner "com.daverage.pdfolio.DeviceCheck"
+    }
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PDFolio: an offline, local-only visual PDF organiser (PySide6 + PyMuPDF) for macOS/Windows/Linux, plus a separate Android preview app in `android/`. No cloud services or AI models — features must stay fully offline.
+PDFolio: an offline, local-only visual PDF organiser (PySide6 + PyMuPDF) for macOS/Windows/Linux, plus a separate Android preview app in `android/`. No cloud services or AI models — features must stay fully offline. The one exception is the opt-out update check and user-confirmed install (`pdfolio/updates.py`, Android `Updates.java`); it must send nothing about the user or their documents.
 
 ## Commands
 
@@ -33,4 +33,6 @@ Android (`android/`): OpenJDK 17, Gradle 8.9, SDK 35, `ANDROID_HOME` set; `gradl
 - `conversion.py` + `convert_ui.py`: offline DOCX/XLSX/text/image extraction from the arranged pages (design notes in `docs/CONVERSION.md`).
 - `accessibility.py` + `repair_ui.py`: reviewable structure repairs applied to a separate copy. Never set a PDF/UA conformance identifier.
 
-Version comes from `VERSION` (exposed as `pdfolio.__version__`); `build.py` stamps it into the macOS plist / Windows version info. CI (`.github/workflows/release.yml`) builds and self-tests all three platforms before publishing; release notes in `docs/RELEASE.md`. User-facing docs: `docs/GUIDE.md`.
+Self-update depends on release asset names and `SHA256SUMS.txt`; don't rename them. Android releases are signed from the `ANDROID_KEYSTORE_*` repository secrets — a different key would strand installed apps. `tests/check_frozen_update.py` checks the frozen swap in CI.
+
+Version comes from `VERSION` (exposed as `pdfolio.__version__`, and used for the Android version); `build.py` stamps it into the macOS plist / Windows version info. CI (`.github/workflows/release.yml`) builds and self-tests all three platforms before publishing; release notes in `docs/RELEASE.md`. User-facing docs: `docs/GUIDE.md`.

@@ -38,6 +38,10 @@ public final class MainActivity extends Activity {
     private Button add, scan, more, undo, count, earlier, later, preview, export;
     private TextView brand;
     private boolean asking;
+    private Updates updates;
+    /** Showing the start screen while pages are still open. */
+    private boolean home;
+    private Button resume, fresh;
     private ProgressBar progress;
     private final Tiles tiles = new Tiles();
     private View marker;
@@ -49,9 +53,14 @@ public final class MainActivity extends Activity {
         boolean fresh = work == null;
         if (fresh) work = new Workspace(this);
         book = work.book;
+        home = saved != null && saved.getBoolean("home");
         layout();
         work.attach(this);
-        if (saved == null) handle(getIntent());
+        updates = new Updates(this);
+        if (saved == null) {
+            handle(getIntent());
+            updates.startup();
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -64,13 +73,34 @@ public final class MainActivity extends Activity {
         if (Intent.ACTION_VIEW.equals(action) || Intent.ACTION_SEND.equals(action)
                 || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
             if (work.busy) message("Still working. Share the file again in a moment.");
-            else receive(intent);
+            else {
+                home = false;
+                receive(intent);
+            }
         }
     }
 
     @Override public Object onRetainNonConfigurationInstance() { return work; }
 
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("home", home);
+    }
+
+    /** Back goes to the start screen first, then leaves the app. */
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (!home && book.size() > 0) showHome(true);
+        else super.onBackPressed();
+    }
+
+    private void showHome(boolean show) {
+        home = show;
+        refresh();
+    }
+
     @Override protected void onDestroy() {
+        updates.close();
         if (work.screen == this) work.screen = null;
         if (!isChangingConfigurations()) work.close();
         super.onDestroy();
@@ -143,6 +173,8 @@ public final class MainActivity extends Activity {
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.pdfolio);
         bar.addView(icon, dp(36), dp(36));
+        icon.setContentDescription("Start screen");
+        icon.setOnClickListener(v -> { if (!work.busy) showHome(true); });
         brand = label("  PDFolio", 21, WHITE, true);
         brand.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         bar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
@@ -205,6 +237,14 @@ public final class MainActivity extends Activity {
         TextView intro = label("Combine documents, turn photos into a PDF or save just the pages you need.", 16, MUTED, false);
         intro.setPadding(0, 0, 0, dp(25));
         welcome.addView(intro);
+        resume = button("", NAVY, WHITE, () -> showHome(false));
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, dp(54));
+        gap.bottomMargin = dp(10);
+        welcome.addView(resume, gap);
+        fresh = button("Start a new PDF", 0xffffeded, 0xff972e37, this::startOver);
+        LinearLayout.LayoutParams below = new LinearLayout.LayoutParams(-1, dp(54));
+        below.bottomMargin = dp(24);
+        welcome.addView(fresh, below);
         welcome.addView(button("Choose PDFs", TEAL, WHITE, () -> pick("application/pdf")), -1, dp(54));
         welcome.addView(new Space(this), 1, dp(10));
         welcome.addView(button("Choose photos", PALE, TEAL, () -> pick("image/*")), -1, dp(54));
@@ -245,7 +285,11 @@ public final class MainActivity extends Activity {
     }
 
     void refresh() {
-        boolean empty = book.size() == 0;
+        if (book.size() == 0) home = false;
+        boolean empty = book.size() == 0 || home;
+        resume.setVisibility(home ? View.VISIBLE : View.GONE);
+        fresh.setVisibility(home ? View.VISIBLE : View.GONE);
+        resume.setText("Back to your " + (book.size() == 1 ? "page" : book.size() + " pages"));
         int n = book.count();
         boolean editing = n > 0;
         ((View)welcome.getParent()).setVisibility(empty ? View.VISIBLE : View.GONE);
@@ -259,7 +303,7 @@ public final class MainActivity extends Activity {
         brand.setText(empty ? "  PDFolio" : "");
         enable(scan, !work.busy);
         enable(more, !work.busy);
-        undo.setVisibility(book.canUndo() ? View.VISIBLE : View.GONE);
+        undo.setVisibility(book.canUndo() && !home ? View.VISIBLE : View.GONE);
         enable(undo, !work.busy);
         enable(add, !work.busy);
         enable(earlier, editing && !book.checked(0));
@@ -329,8 +373,9 @@ public final class MainActivity extends Activity {
 
     private void menu() {
         PopupMenu menu = new PopupMenu(this, more);
-        String[] items = {"Split…", "Sign selected page", "Duplicate selected", "Insert blank page", "Start over", "About"};
-        for (int i = 0; i < items.length; i++) menu.getMenu().add(0, i, i, items[i]);
+        String[] items = {"Split…", "Sign selected page", "Duplicate selected", "Insert blank page", "Start over", "Check for updates", "About", "Start screen"};
+        // The start screen leads the menu; ids stay with their actions.
+        for (int i = 0; i < items.length; i++) menu.getMenu().add(0, i, i == items.length - 1 ? 0 : i + 1, items[i]);
         menu.getMenu().findItem(1).setEnabled(book.count() == 1);
         menu.getMenu().findItem(2).setEnabled(book.count() > 0);
         menu.setOnMenuItemClickListener(item -> {
@@ -341,6 +386,8 @@ public final class MainActivity extends Activity {
                 case 2: book.duplicate(); refresh(); break;
                 case 3: work.blank(); break;
                 case 4: startOver(); break;
+                case 5: updates.check(true); break;
+                case 7: showHome(true); break;
                 default: about();
             }
             return true;
@@ -561,9 +608,15 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int status, Intent data) {
         super.onActivityResult(code, status, data);
         if (code == SAVE) work.write(status == RESULT_OK && data != null ? data.getData() : null);
-        if (code == OPEN && status == RESULT_OK && data != null) receive(data);
+        if (code == OPEN && status == RESULT_OK && data != null) {
+            home = false;
+            receive(data);
+        }
         if (code == FOLDER) work.writeSplit(status == RESULT_OK && data != null ? data.getData() : null);
-        if (code == SCAN && status == RESULT_OK) work.openCapture(Captures.file(this));
+        if (code == SCAN && status == RESULT_OK) {
+            home = false;
+            work.openCapture(Captures.file(this));
+        }
     }
 
     private void preview() {
@@ -644,7 +697,10 @@ public final class MainActivity extends Activity {
 
     private void about() {
         new AlertDialog.Builder(this).setTitle("PDFolio for Android")
-            .setMessage("0.3 preview · Free and open source\n\nPDFolio by Andrzej Marczewski\nGNU AGPL v3\n\ngithub.com/daverage/PDFolio\n\nIncludes PdfBox-Android by Tom Roush, based on Apache PDFBox (Apache 2.0), and Bouncy Castle. Licence notices are bundled with the app.")
+            .setMessage("Version " + updates.version() + " preview · Free and open source\n\nPDFolio by Andrzej Marczewski\nGNU AGPL v3\n\ngithub.com/daverage/PDFolio\n\nIncludes PdfBox-Android by Tom Roush, based on Apache PDFBox (Apache 2.0), and Bouncy Castle. Licence notices are bundled with the app.")
+            .setNeutralButton("Check for updates", (d, which) -> updates.check(true))
+            .setNegativeButton(updates.automatic() ? "Stop auto-check" : "Auto-check daily",
+                (d, which) -> updates.automatic(!updates.automatic()))
             .setPositiveButton("Done", null).show();
     }
 }

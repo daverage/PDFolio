@@ -199,4 +199,12 @@ public class BookTest {
         assertArrayEquals(new float[]{0, -100, 10, 0, 80, 180},
             Stamp.matrix(.1f, .1f, .5f, .1f, 0, 0, 100, 200, 270), .001f);
     }
+
+    @Test public void updateRules() {
+        assertTrue(Release.newer("v0.10.0", "0.9.9"));
+        assertFalse(Release.newer("0.8.0", "0.8.0"));
+        assertFalse(Release.newer("1.0.0-beta", "0.8.0"));
+        assertEquals("ab12", Release.checksum("cd34  other\nAB12  " + Release.APK + "\n", Release.APK));
+        assertNull(Release.checksum("cd34  other\n", Release.APK));
+    }
 }

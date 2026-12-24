@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pdfolio import ROOT, __version__, assist, interface, recipes, studio
+from pdfolio import ROOT, __version__, assist, interface, recipes, studio, updates
 from pdfolio.panels import ExportPanel, Health, busy, preview, redact, sign_pdf
 
 
@@ -794,6 +794,8 @@ def main():
     app.setApplicationVersion(__version__)
     app.setWindowIcon(QIcon(str(ICON)))
     interface.apply_style(app)
+    if sys.argv[1:2] == ["--apply-update"]:
+        sys.exit(updates.apply_update(sys.argv[2:]))
     if sys.argv[1:] == ["--self-test"]:
         # Run without opening user files, including from the packaged executable.
         doc = pdf.open()
@@ -847,6 +849,8 @@ def main():
         print(f"PDFolio {__version__} self-test passed")
         return
     desk = Desk()
+    updater = updates.Updater(desk)
     desk.show()
     desk.add(sys.argv[1:])
+    QTimer.singleShot(2000, updater.startup)
     sys.exit(app.exec())

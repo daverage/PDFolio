@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Used only to check for and install app updates. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application android:theme="@style/PDFolio" android:label="PDFolio"
         android:icon="@drawable/pdfolio" android:allowBackup="false"
         android:usesCleartextTraffic="false">
