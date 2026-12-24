@@ -57,6 +57,38 @@ def spin(low, high, value):
     return field
 
 
+def page_navigation(layout, count, current=1):
+    field = spin(1, count, current)
+    field.setAccessibleName("Preview page")
+    field.setObjectName("pageNumber")
+    field.setButtonSymbols(QSpinBox.NoButtons)
+    field.setAlignment(Qt.AlignCenter)
+    field.setPrefix("Page ")
+    field.setSuffix(f" of {count}")
+    if count == 1:
+        field.setReadOnly(True)
+        field.setFocusPolicy(Qt.NoFocus)
+        layout.addWidget(field)
+        return field
+
+    nav = QHBoxLayout()
+    layout.addLayout(nav)
+    previous = button(nav, "Previous", field.stepDown)
+    nav.addWidget(field, 1)
+    following = button(nav, "Next", field.stepUp)
+    for control in (previous, following):
+        control.setAutoDefault(False)
+        control.setAccessibleName(control.text() + " page")
+
+    def update(number):
+        previous.setEnabled(number > 1)
+        following.setEnabled(number < count)
+
+    field.valueChanged.connect(update)
+    update(field.value())
+    return field
+
+
 def busy(fn):
     QApplication.setOverrideCursor(Qt.WaitCursor)
     try:
@@ -579,10 +611,8 @@ class Health(QDialog):
         self.image = QLabel()
         self.image.setAlignment(Qt.AlignCenter)
         details.addWidget(self.image, 1)
-        self.page = spin(1, len(doc), 1)
-        self.page.setPrefix("Preview page ")
+        self.page = page_navigation(details, len(doc))
         self.page.valueChanged.connect(self.show_page)
-        details.addWidget(self.page)
         self.review_btn = button(details, "Select affected pages", self.review)
         self.ocr_btn = button(details, "Run OCR on affected scans…", self.ocr)
         self.ocr_btn.setVisible(

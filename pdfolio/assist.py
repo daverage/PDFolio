@@ -29,7 +29,15 @@ from PySide6.QtWidgets import (
 )
 
 from pdfolio import commands, intelligence, recipes, studio, vision
-from pdfolio.panels import Health, busy, button, preview, sign_pdf, spin
+from pdfolio.panels import (
+    Health,
+    busy,
+    button,
+    page_navigation,
+    preview,
+    sign_pdf,
+    spin,
+)
 
 
 def guard(parent, fn):
@@ -418,14 +426,7 @@ class Assistant(QDialog):
         root.addLayout(body, 1)
         left = QVBoxLayout()
         body.addLayout(left)
-        nav = QHBoxLayout()
-        left.addLayout(nav)
-        button(nav, "Previous", lambda: self.index.stepDown())
-        self.index = spin(1, len(doc), min(desk.rows() or {0}) + 1)
-        self.index.setPrefix("Page ")
-        self.index.setSuffix(f" / {len(doc)}")
-        nav.addWidget(self.index)
-        button(nav, "Next", lambda: self.index.stepUp())
+        self.index = page_navigation(left, len(doc), min(desk.rows() or {0}) + 1)
         self.image = QLabel()
         self.image.setMinimumSize(280, 310)
         self.image.setAccessibleName("Current page preview")

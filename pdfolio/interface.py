@@ -77,9 +77,12 @@ def apply_style(app):
         QFrame#header QPushButton#primary:hover {background:#096259;}
         QFrame#header QPushButton:disabled {color:#b2c0d0; background:#243651; border-color:#334967;}
         QPushButton:disabled, QPushButton#primary:disabled { color:#74839b; background:#eef2f7; border-color:#dce3ed; }
-        QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus {border:2px solid #2e91df;}
+        QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox#pageNumber:focus {border:2px solid #2e91df;}
         QFrame#empty { background:white; border:2px dashed #acbdcf; border-radius:16px; }
-        QLineEdit,QPlainTextEdit,QSpinBox,QComboBox,QListWidget {background:white; border:1px solid #bdcbdc; border-radius:6px; padding:5px;}
+        QLineEdit,QPlainTextEdit,QSpinBox#pageNumber,QComboBox,QListWidget {background:white; border:1px solid #bdcbdc; border-radius:6px; padding:5px;}
+        QSpinBox { min-height:30px; }
+        QSpinBox#pageNumber { min-height:20px; }
+        QSpinBox#pageNumber:read-only { color:#536781; background:transparent; border:none; padding:0; }
         QTextBrowser,QTableWidget { background:white; color:#172844; border:1px solid #c4d4df; border-radius:8px; padding:8px; }
         QTableWidget { gridline-color:#d8e3eb; alternate-background-color:#f1f7fa; }
         QHeaderView::section { background:#e0f3ef; color:#134b4a; border:none; padding:5px; }

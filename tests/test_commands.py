@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton, QSpinBox
 
 from pdfolio import commands, intelligence
 from pdfolio.assist import Assistant
@@ -153,6 +153,30 @@ class AssistantTools(unittest.TestCase):
             save.assert_called_once_with(
                 "all", settings=["compress", "metadata", "numbers"], target=2
             )
+
+    def test_preview_navigation(self):
+        health = Health(self.desk, self.doc)
+        for dialog, field in [(health, health.page), (self.dialog, self.dialog.index)]:
+            controls = {b.accessibleName(): b for b in dialog.findChildren(QPushButton)}
+            back = controls["Previous page"]
+            forward = controls["Next page"]
+            self.assertEqual(field.buttonSymbols(), QSpinBox.NoButtons)
+            self.assertEqual(field.text(), "Page 1 of 3")
+            self.assertFalse(back.isEnabled())
+            forward.click()
+            self.assertEqual(field.value(), 2)
+            QTest.keyClick(field, Qt.Key_Up)
+            self.assertEqual(field.value(), 3)
+            self.assertFalse(forward.isEnabled())
+            back.click()
+            self.assertEqual(field.value(), 2)
+            field.selectAll()
+            QTest.keyClicks(field, "1")
+            self.assertEqual(field.value(), 1)
+        with sample() as single:
+            one = Health(self.desk, single)
+            self.assertTrue(one.page.isReadOnly())
+            self.assertEqual(one.page.text(), "Page 1 of 1")
 
     def test_health_filter(self):
         panel = Health(self.desk, self.doc)
