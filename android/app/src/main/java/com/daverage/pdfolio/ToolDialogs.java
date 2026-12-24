@@ -1,5 +1,7 @@
 package com.daverage.pdfolio;
 
+import static com.daverage.pdfolio.Ui.*;
+
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ClipData;
@@ -9,9 +11,10 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.view.Gravity;
-import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.FrameLayout;
+import android.widget.SeekBar;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -21,7 +24,6 @@ import java.util.List;
 
 /** The screens belonging to each tool. */
 final class ToolDialogs {
-    private static final int NAVY = 0xff142641, TEAL = 0xff08786e, MUTED = 0xff51647d, LIGHT = 0xfff3f6fa;
     private final MainActivity app;
     private final Workspace work;
     private final Book book;
@@ -91,7 +93,7 @@ final class ToolDialogs {
             + "\n\nRecognition makes mistakes, so check anything important.");
         about.setTextSize(15);
         AlertDialog[] dialog = new AlertDialog[1];
-        Button pick = app.button("Language: " + language.name + "  ▾", 0xffdbf4ef, TEAL, () -> {
+        Button pick = app.button("Language: " + language.name + "  ▾", PALE, TEAL, () -> {
             dialog[0].dismiss();
             languages();
         });
@@ -162,24 +164,48 @@ final class ToolDialogs {
             }).show();
     }
 
-    void redact(Book.Page page) {
-        Bitmap shown;
-        try { shown = FilesIO.render(page, 1800); }
-        catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
-            app.message("Couldn’t open this page.");
-            return;
-        }
+    void sign(Book.Page page) {
+        Views.Pad pad = new Views.Pad(app);
+        FrameLayout frame = new FrameLayout(app);
+        frame.setBackgroundColor(MUTED);
+        frame.setPadding(app.dp(2), app.dp(2), app.dp(2), app.dp(2));
+        frame.addView(pad, -1, app.dp(200));
+        AlertDialog dialog = new AlertDialog.Builder(app).setTitle("Draw your signature")
+            .setView(app.padded(frame, app.label("A picture of your signature, not a digital certificate.", 13, MUTED, false)))
+            .setNegativeButton("Cancel", null).setNeutralButton("Clear", null).setPositiveButton("Next", null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> pad.clear());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            Bitmap signature = pad.signature();
+            if (signature == null) { app.message("Draw your signature first."); return; }
+            dialog.dismiss();
+            work.openSigning(page, signature);
+        });
+    }
+
+    /** The page has been drawn; let the signature be dragged onto it. */
+    void place(Book.Page page, Bitmap shown, Bitmap signature) {
+        Views.Place view = new Views.Place(app, shown, signature);
+        SeekBar size = new SeekBar(app);
+        size.setMax(70);
+        size.setProgress(25);
+        size.setContentDescription("Signature size");
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar, int value, boolean user) { view.width((value + 10) / 100f); }
+            public void onStartTrackingTouch(SeekBar bar) { }
+            public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        LinearLayout form = app.row(true);
+        form.addView(view, -1, (int) (app.getResources().getDisplayMetrics().heightPixels * 0.55));
+        form.addView(size, -1, app.dp(48));
+        new AlertDialog.Builder(app).setTitle("Drag into place").setView(form).setNegativeButton("Cancel", null)
+            .setPositiveButton("Add signature", (d, which) -> work.sign(page, signature, view.box())).show();
+    }
+
+    void redact(Book.Page page, Bitmap shown) {
         Dialog dialog = new Dialog(app, android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout root = app.row(true);
-        root.setBackgroundColor(android.os.Build.VERSION.SDK_INT >= 35 ? NAVY : LIGHT);
-        if (android.os.Build.VERSION.SDK_INT >= 35) {
-            root.setOnApplyWindowInsetsListener((v, insets) -> {
-                android.graphics.Insets padding = insets.getInsets(
-                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                v.setPadding(padding.left, padding.top, padding.right, padding.bottom);
-                return insets;
-            });
-        }
+        Ui.fullScreen(root);
         TextView title = app.label("Drag to black out · two fingers to zoom", 15, Color.WHITE, true);
         title.setBackgroundColor(NAVY);
         title.setPadding(app.dp(12), app.dp(16), app.dp(12), app.dp(16));
@@ -202,7 +228,7 @@ final class ToolDialogs {
         LinearLayout bar = app.row(false);
         bar.setBackgroundColor(Color.WHITE);
         bar.setPadding(app.dp(8), app.dp(4), app.dp(8), app.dp(8));
-        buttons[0] = app.button("Undo box", 0xffdbf4ef, TEAL, () -> view[0].undo());
+        buttons[0] = app.button("Undo box", PALE, TEAL, () -> view[0].undo());
         buttons[1] = app.button("Redact", TEAL, Color.WHITE, () -> {
             dialog.dismiss();
             work.redact(page, view[0].boxes());
@@ -215,6 +241,29 @@ final class ToolDialogs {
         dialog.setContentView(root);
         dialog.show();
         dialog.getWindow().setLayout(-1, -1);
+    }
+
+    void preview() {
+        List<Book.Page> pages = book.snapshot(false);
+        int[] position = {book.count() == 0 ? 0 : pages.indexOf(book.snapshot(true).get(0))};
+        ImageView image = new ImageView(app);
+        AlertDialog dialog = new AlertDialog.Builder(app).setTitle("Preview").setView(image)
+            .setNegativeButton("Previous", null).setNeutralButton("Close", null).setPositiveButton("Next", null).create();
+        dialog.show();
+        dialog.getWindow().setLayout(-1, (int)(app.getResources().getDisplayMetrics().heightPixels * 0.86));
+        Button back = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        Button next = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Runnable draw = () -> {
+            int index = position[0];
+            dialog.setTitle("Page " + (index + 1) + " of " + pages.size());
+            back.setEnabled(index > 0);
+            next.setEnabled(index < pages.size()-1);
+            work.render(image, pages.get(index), true);
+        };
+        back.setOnClickListener(v -> { position[0]--; draw.run(); });
+        next.setOnClickListener(v -> { position[0]++; draw.run(); });
+        dialog.setOnDismissListener(d -> image.setTag(null));
+        draw.run();
     }
 
     void text(String text, int without) {

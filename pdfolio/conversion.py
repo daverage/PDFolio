@@ -246,7 +246,7 @@ def _scan(page):
         rgb[cv.dilate(mask, np.ones((3, 3), np.uint8)) > 0] = 255
     pix = pdf.Pixmap(pdf.csRGB, w, h, rgb.tobytes(), False)
     pix.set_dpi(200, 200)
-    scan = pdf.open(stream=pix.pdfocr_tobytes(language="eng", tessdata=str(studio.tessdir())))
+    scan = studio.recognise(pix)
     if len(rules) >= 4:
         scanned = scan[0]
         shape = scanned.new_shape()

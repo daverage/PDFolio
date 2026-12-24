@@ -105,8 +105,7 @@ class Convert(QDialog):
         self.unique.setChecked(True)
         self.ocr = QCheckBox("OCR textless pages")
         self.ocr.setToolTip("Recognise English on scans without changing the PDF.")
-        data = studio.tessdir()
-        self.ocr.setEnabled(bool(data and (data / "eng.traineddata").is_file()))
+        self.ocr.setEnabled(studio.has_english())
         if not self.ocr.isEnabled():
             self.ocr.setToolTip("English OCR data is unavailable.")
         for option in [

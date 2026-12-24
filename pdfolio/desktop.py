@@ -723,33 +723,10 @@ class Desk(QWidget):
             groups = [self.pages if mode == "all" else [self.pages[i] for i in sorted(rows)]]
         options = ExportPanel(self, groups)
         if adaptive:
-            options.preset.setCurrentIndex(6)
-        if title:
-            options.title.setText(title)
-            options.title.setModified(True)
-        if target:
-            options.preset.setCurrentIndex(4)
-            options.limit.setValue(target)
+            options.choose("quality")
         if document_tab:
-            options.tabs.setCurrentIndex(1)
-        for name in settings:
-            if name == "password":
-                options.tabs.setCurrentIndex(2)
-            elif name in ("metadata", "annotations", "attachments", "scripts"):
-                options.tabs.setCurrentIndex(1)
-                options.clean[
-                    ["metadata", "annotations", "attachments", "scripts"].index(name)
-                ].setChecked(True)
-            elif name == "numbers":
-                options.numbers.setChecked(True)
-            elif name == "document":
-                options.tabs.setCurrentIndex(1)
-            elif name in ("quality", "small", "high", "custom"):
-                options.preset.setCurrentIndex(
-                    {"quality": 6, "small": 5, "high": 7, "custom": 3}[name]
-                )
-            elif name == "size":
-                QTimer.singleShot(0, options.inspect)
+            options.show_tab("Document")
+        options.request(settings, title, target)
         if not options.exec():
             return
         if mode == "split":

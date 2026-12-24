@@ -355,7 +355,7 @@ def verify(doc, term):
             results.append(f"Match in page {i + 1} text")
         if any(contains(str(a.info)) for a in page.annots()):
             results.append(f"Match in page {i + 1} annotations")
-        if studio.tessdir() and (studio.tessdir() / "eng.traineddata").exists():
+        if studio.has_english():
             with studio.flatten(page, lang="eng") as scan:
                 if contains(scan[0].get_text()):
                     results.append(f"Match in page {i + 1} OCR")
@@ -368,11 +368,7 @@ def verify(doc, term):
             if not ref or ref in seen:
                 continue
             seen.add(ref)
-            if (
-                w * h > 20000000
-                or not studio.tessdir()
-                or not (studio.tessdir() / "eng.traineddata").exists()
-            ):
+            if w * h > 20000000 or not studio.has_english():
                 results.append(f"Source image {ref} skipped (size or missing OCR data)")
                 continue
             try:
@@ -381,9 +377,7 @@ def verify(doc, term):
                     pix = pdf.Pixmap(pix, 0)
                 if pix.colorspace and pix.colorspace.n != 3:
                     pix = pdf.Pixmap(pdf.csRGB, pix)
-                with pdf.open(
-                    stream=pix.pdfocr_tobytes(language="eng", tessdata=str(studio.tessdir()))
-                ) as image:
+                with studio.recognise(pix) as image:
                     if contains(image[0].get_text()):
                         results.append(f"Match in embedded image {ref}")
             except Exception:

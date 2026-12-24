@@ -190,10 +190,22 @@ final class FilesIO {
     }
 
     static Bitmap render(Book.Page entry, int side) throws IOException {
+        return render(entry, side, false);
+    }
+
+    /** The page as seen, at 200 dpi, limited to what phone memory can hold. */
+    static Bitmap flatten(Book.Page entry) throws IOException {
+        return render(entry, 2600, true);
+    }
+
+    private static Bitmap render(Book.Page entry, int side, boolean printed) throws IOException {
         try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(entry.file, ParcelFileDescriptor.MODE_READ_ONLY);
              PdfRenderer pdf = new PdfRenderer(fd);
              PdfRenderer.Page page = pdf.openPage(entry.index)) {
-            float scale = side / (float) Math.max(page.getWidth(), page.getHeight());
+            // The renderer reports page sizes in points.
+            int longest = Math.max(page.getWidth(), page.getHeight());
+            if (printed) side = Math.min(side, Math.round(longest * 200 / 72f));
+            float scale = side / (float) longest;
             Bitmap image = Bitmap.createBitmap(Math.max(1, Math.round(page.getWidth() * scale)),
                 Math.max(1, Math.round(page.getHeight() * scale)), Bitmap.Config.ARGB_8888);
             image.eraseColor(Color.WHITE);
@@ -205,12 +217,6 @@ final class FilesIO {
             image.recycle();
             return turned;
         }
-    }
-
-    /** The page as seen, at 200 dpi, limited to what phone memory can hold. */
-    static Bitmap flatten(Book.Page entry) throws IOException {
-        float[] size = PdfPages.size(entry);
-        return render(entry, Math.min(2600, Math.round(Math.max(size[0], size[1]) * 200 / 72)));
     }
 
     /** Applies scan cleanup, returning a new bitmap and recycling the old one. */

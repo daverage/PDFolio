@@ -21,14 +21,10 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 
 /**
  * Opt-out daily release check and user-requested install. This is the app's only network use, and it
@@ -141,10 +137,10 @@ final class Updates {
             File file = new File(activity.getCacheDir(), "update.apk");
             try {
                 String expected = Release.checksum(text(sums), Release.APK);
-                try (InputStream in = open(apk).getInputStream(); OutputStream out = new FileOutputStream(file)) {
-                    FilesIO.copy(in, out);
+                if (expected == null) throw new IOException("No checksum");
+                try (InputStream in = open(apk).getInputStream()) {
+                    Download.verified(in, file, expected, Long.MAX_VALUE, () -> false, total -> { });
                 }
-                if (!sha256(file).equals(expected)) throw new IOException("Checksum mismatch");
                 commit(file);
                 finish(() -> { });
             } catch (IOException | RuntimeException e) {
@@ -175,12 +171,7 @@ final class Updates {
     }
 
     private static HttpURLConnection open(String address) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
-        connection.setRequestProperty("User-Agent", "PDFolio-update-check");
-        connection.setConnectTimeout(15000);
-        connection.setReadTimeout(30000);
-        if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
-        return connection;
+        return Download.open(address, "PDFolio-update-check");
     }
 
     private static String text(String address) throws IOException {
@@ -188,20 +179,6 @@ final class Updates {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             FilesIO.copy(in, out);
             return out.toString("UTF-8");
-        }
-    }
-
-    private static String sha256(File file) throws IOException {
-        try (InputStream in = new FileInputStream(file)) {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] buffer = new byte[65536];
-            int n;
-            while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
-            StringBuilder hex = new StringBuilder();
-            for (byte b : digest.digest()) hex.append(String.format("%02x", b & 0xff));
-            return hex.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IOException(e);
         }
     }
 

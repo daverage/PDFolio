@@ -3,7 +3,7 @@ from collections import Counter
 from pathlib import Path
 
 import pymupdf as pdf
-from PySide6.QtCore import QRect, QSettings, Qt
+from PySide6.QtCore import QRect, QSettings, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -95,6 +95,21 @@ def busy(fn):
         QApplication.restoreOverrideCursor()
 
 
+# Label, dpi, JPEG quality and adaptive mode. A dpi of None means the panel's own fields.
+PRESETS = {
+    "original": ("Original quality", 0, 85, ""),
+    "balanced": ("Balanced · 150 dpi", 150, 80, ""),
+    "compact": ("Small · 96 dpi", 96, 60, ""),
+    "custom": ("Custom", None, None, ""),
+    "size": ("Fit to file size", 0, 85, ""),
+    "small": ("Adaptive · smallest", 0, 85, "small"),
+    "quality": ("Adaptive · balanced", 0, 85, "balance"),
+    "high": ("Adaptive · highest fidelity", 0, 85, "high"),
+}
+# In the order of the cleanup checkboxes, which is also the order of studio.Options.
+CLEANUP = ("metadata", "annotations", "attachments", "scripts")
+
+
 class ExportPanel(QDialog):
     def __init__(self, desk, groups):
         super().__init__(desk)
@@ -110,8 +125,10 @@ class ExportPanel(QDialog):
         self.tabs = tabs = QTabWidget()
         root.addWidget(tabs)
 
+        self.pages = {}
+
         def tab(name):
-            panel = QWidget()
+            panel = self.pages[name] = QWidget()
             tabs.addTab(panel, name)
             form = QFormLayout(panel)
             form.setVerticalSpacing(12)
@@ -119,18 +136,7 @@ class ExportPanel(QDialog):
 
         quality = tab("Quality")
         self.preset = QComboBox()
-        self.preset.addItems(
-            [
-                "Original quality",
-                "Balanced · 150 dpi",
-                "Small · 96 dpi",
-                "Custom",
-                "Fit to file size",
-                "Adaptive · smallest",
-                "Adaptive · balanced",
-                "Adaptive · highest fidelity",
-            ]
-        )
+        self.preset.addItems([label for label, *_ in PRESETS.values()])
         quality.addRow("Compression", self.preset)
         self.dpi = spin(72, 600, 150)
         self.q = spin(10, 100, 80)
@@ -198,7 +204,7 @@ class ExportPanel(QDialog):
             )
         if any(k in desk.sensitive for g in groups for k in {p[0] for p in g}):
             warnings.append("Protected input. Set a new password to protect your export.")
-            tabs.setCurrentIndex(2)
+            self.show_tab("Password")
         note = QLabel(" ".join(warnings))
         note.setWordWrap(True)
         root.addWidget(note)
@@ -209,12 +215,44 @@ class ExportPanel(QDialog):
         button(row, "Cancel", self.reject)
         button(row, "Continue…", self.finish).setObjectName("primary")
 
+    def show_tab(self, name):
+        self.tabs.setCurrentWidget(self.pages[name])
+
+    def choose(self, preset):
+        self.preset.setCurrentIndex(list(PRESETS).index(preset))
+
+    def chosen(self):
+        return list(PRESETS)[self.preset.currentIndex()]
+
+    def request(self, settings=(), title=None, target=None):
+        """Pre-fill the panel for a named request; the user still reviews and confirms it."""
+        if title:
+            self.title.setText(title)
+            self.title.setModified(True)
+        if target:
+            self.choose("size")
+            self.limit.setValue(target)
+        for name in settings:
+            if name == "password":
+                self.show_tab("Password")
+            elif name in CLEANUP:
+                self.show_tab("Document")
+                self.clean[CLEANUP.index(name)].setChecked(True)
+            elif name == "numbers":
+                self.numbers.setChecked(True)
+            elif name == "document":
+                self.show_tab("Document")
+            elif name == "size":
+                QTimer.singleShot(0, self.inspect)
+            elif name in PRESETS:
+                self.choose(name)
+
     def update_fields(self):
-        index = self.preset.currentIndex()
+        preset = self.chosen()
         for field, show in [
-            (self.dpi, index == 3),
-            (self.q, index == 3),
-            (self.limit, index == 4),
+            (self.dpi, preset == "custom"),
+            (self.q, preset == "custom"),
+            (self.limit, preset == "size"),
         ]:
             field.parentWidget().layout().setRowVisible(field, show)
 
@@ -223,14 +261,10 @@ class ExportPanel(QDialog):
             raise ValueError("Passwords do not match.")
         if len(self.password.text().encode()) > 40:
             raise ValueError("Maximum password length is 40 UTF-8 bytes.")
-        idx = self.preset.currentIndex()
-        dpi, q = [
-            (0, 85),
-            (150, 80),
-            (96, 60),
-            (self.dpi.value(), self.q.value()),
-            (0, 85),
-        ][min(idx, 4)]
+        preset = self.chosen()
+        _, dpi, q, adaptive = PRESETS[preset]
+        if dpi is None:
+            dpi, q = self.dpi.value(), self.q.value()
         return studio.Options(
             self.title.text() if self.title.isModified() else None,
             self.lang.text().strip() if self.lang.isModified() else None,
@@ -241,8 +275,8 @@ class ExportPanel(QDialog):
             self.numbers.isChecked(),
             dpi,
             q,
-            self.limit.value() * 1000000 if idx == 4 else 0,
-            ["small", "balance", "high"][idx - 5] if idx >= 5 else "",
+            self.limit.value() * 1000000 if preset == "size" else 0,
+            adaptive,
         )
 
     def finish(self):

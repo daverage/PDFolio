@@ -3,15 +3,8 @@ package com.daverage.pdfolio;
 import android.content.Context;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -110,32 +103,15 @@ final class Language {
         File target = file(context);
         target.getParentFile().mkdirs();
         File part = new File(target.getPath() + ".part");
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            HttpURLConnection connection = (HttpURLConnection) new URL(SOURCE + code + ".traineddata").openConnection();
-            connection.setRequestProperty("User-Agent", "PDFolio");
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(30000);
-            if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
-            try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(part)) {
-                byte[] buffer = new byte[65536];
-                long total = 0;
-                int n, shown = -1;
-                while ((n = in.read(buffer)) != -1) {
-                    if (cancelled.getAsBoolean()) return false;
-                    total += n;
-                    if (total > bytes) throw new IOException("Unexpected size");
-                    out.write(buffer, 0, n);
-                    digest.update(buffer, 0, n);
-                    int now = (int) (total * 100 / bytes);
-                    if (now / 5 != shown / 5) percent.accept(shown = now);
-                }
-            }
-            StringBuilder hex = new StringBuilder();
-            for (byte b : digest.digest()) hex.append(String.format("%02x", b & 255));
-            if (!hex.toString().equals(sha256) || !part.renameTo(target)) throw new IOException("Checksum mismatch");
-            return true;
-        } catch (NoSuchAlgorithmException | IOException e) {
+        int[] shown = {-1};
+        try (InputStream in = Download.open(SOURCE + code + ".traineddata", "PDFolio").getInputStream()) {
+            boolean done = Download.verified(in, part, sha256, bytes, cancelled, total -> {
+                int now = (int) (total * 100 / bytes);
+                if (now / 5 != shown[0] / 5) percent.accept(shown[0] = now);
+            });
+            if (done && !part.renameTo(target)) throw new IOException("Couldn’t keep the download");
+            return done;
+        } catch (IOException e) {
             throw new IOException("Couldn’t download " + name + ". Check your connection and free storage.", e);
         } finally {
             part.delete();

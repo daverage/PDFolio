@@ -222,6 +222,16 @@ def tessdir():
     )
 
 
+def has_english():
+    folder = tessdir()
+    return bool(folder and (folder / "eng.traineddata").is_file())
+
+
+def recognise(pix, lang="eng"):
+    """OCR a picture into a one-page PDF with a searchable text layer."""
+    return pdf.open(stream=pix.pdfocr_tobytes(language=lang, tessdata=str(tessdir())))
+
+
 def flatten(page, boxes=(), lang=None):
     # Build a new document solely from visible pixels. No underlying text,
     # cropped content, links or source objects survive redaction.
@@ -235,7 +245,7 @@ def flatten(page, boxes=(), lang=None):
         if rect.is_empty or not pix.set_rect(rect, (0, 0, 0)):
             raise ValueError("Invalid redaction area.")
     if lang:
-        return pdf.open(stream=pix.pdfocr_tobytes(language=lang, tessdata=str(tessdir())))
+        return recognise(pix, lang)
     out = pdf.open()
     out.new_page(width=page.rect.width, height=page.rect.height).insert_image(
         page.rect, stream=pix.tobytes("png")

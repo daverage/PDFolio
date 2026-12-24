@@ -1,5 +1,7 @@
 package com.daverage.pdfolio;
 
+import static com.daverage.pdfolio.Ui.TEAL;
+
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -16,8 +18,6 @@ import java.util.List;
 
 /** Touch surfaces: corner cropping, signature drawing and placement, and redaction boxes. */
 final class Views {
-    private static final int TEAL = 0xff08786e;
-
     private static Paint stroke(Context context, int color, float width) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setColor(color);

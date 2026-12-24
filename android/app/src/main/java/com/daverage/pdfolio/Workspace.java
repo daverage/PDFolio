@@ -20,7 +20,6 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -229,6 +228,29 @@ final class Workspace {
         });
     }
 
+    private Bitmap screenPicture(Book.Page page, int side) throws IOException {
+        try {
+            return FilesIO.render(page, side);
+        } catch (IOException | RuntimeException e) {
+            throw new IOException("Couldn’t open this page.", e);
+        }
+    }
+
+    /** Draws the page before showing where the signature goes. */
+    void openSigning(Book.Page page, Bitmap signature) {
+        submit(() -> {
+            Bitmap picture = screenPicture(page, 1400);
+            return () -> screen.place(page, picture, signature);
+        });
+    }
+
+    void openRedaction(Book.Page page) {
+        submit(() -> {
+            Bitmap picture = screenPicture(page, 1800);
+            return () -> screen.redaction(page, picture);
+        });
+    }
+
     void sign(Book.Page page, Bitmap signature, float[] box) {
         submit(() -> {
             File pdf = File.createTempFile("signed", ".pdf", folder);
@@ -351,7 +373,10 @@ final class Workspace {
                     (float) Math.ceil(box[2] * picture.getWidth()),
                     (float) Math.ceil(box[3] * picture.getHeight()), black);
             }
-            Book.Page result = picturePage(picture, page);
+            Book.Page result;
+            try (PdfPages.Sources sources = new PdfPages.Sources()) {
+                result = picturePage(picture, page, sources);
+            }
             return () -> {
                 book.replace(page, result);
                 screen.message("Redacted. Check the page, then save a new PDF.");
@@ -359,8 +384,8 @@ final class Workspace {
         });
     }
 
-    private Book.Page picturePage(Bitmap picture, Book.Page original) throws IOException {
-        float[] size = PdfPages.size(original);
+    private Book.Page picturePage(Bitmap picture, Book.Page original, PdfPages.Sources sources) throws IOException {
+        float[] size = sources.size(original);
         File pdf = File.createTempFile("flat", ".pdf", folder);
         FilesIO.bitmapPdf(picture, pdf, size[0], size[1]);
         picture.recycle();
@@ -371,10 +396,12 @@ final class Workspace {
         cancelled = false;
         submit(() -> {
             Map<Book.Page, Book.Page> changes = new HashMap<>();
-            for (int i = 0; i < pages.size() && !cancelled; i++) {
-                progress("Cleaning page " + (i + 1) + " of " + pages.size() + "…");
-                Bitmap picture = FilesIO.enhance(FilesIO.flatten(pages.get(i)), shadows, contrast, mono);
-                changes.put(pages.get(i), picturePage(picture, pages.get(i)));
+            try (PdfPages.Sources sources = new PdfPages.Sources()) {
+                for (int i = 0; i < pages.size() && !cancelled; i++) {
+                    progress("Cleaning page " + (i + 1) + " of " + pages.size() + "…");
+                    Bitmap picture = FilesIO.enhance(FilesIO.flatten(pages.get(i)), shadows, contrast, mono);
+                    changes.put(pages.get(i), picturePage(picture, pages.get(i), sources));
+                }
             }
             return () -> {
                 if (cancelled) screen.message("Cancelled. No pages were changed.");
@@ -390,11 +417,11 @@ final class Workspace {
             Map<Book.Page, Book.Page> changes = new HashMap<>();
             int skipped = 0, empty = 0;
             byte[] font = Ocr.font(context);
-            try (Ocr ocr = new Ocr(context, language)) {
+            try (Ocr ocr = new Ocr(context, language); PdfPages.Sources sources = new PdfPages.Sources()) {
                 for (int i = 0; i < pages.size() && !cancelled; i++) {
                     progress("Reading page " + (i + 1) + " of " + pages.size() + "…");
                     Book.Page page = pages.get(i);
-                    if (!textOf(Collections.singletonList(page)).get(0).isEmpty()) {
+                    if (sources.hasText(page)) {
                         skipped++;
                         continue;
                     }
@@ -406,7 +433,7 @@ final class Workspace {
                         continue;
                     }
                     File pdf = File.createTempFile("text", ".pdf", folder);
-                    PdfPages.searchable(page, words, font, pdf);
+                    sources.searchable(page, words, font, pdf);
                     changes.put(page, new Book.Page(pdf, page.name, 0, 0, page.shown));
                 }
             }
@@ -436,21 +463,19 @@ final class Workspace {
         });
     }
 
-    private List<String> textOf(List<Book.Page> pages) throws IOException {
-        File temp = File.createTempFile("read", ".pdf", exports);
-        try {
-            PdfPages.export(pages, temp);
-            return Extract.text(temp);
-        } finally {
-            temp.delete();
-        }
-    }
-
     void readText(List<Book.Page> pages) {
         submit(() -> {
             StringBuilder all = new StringBuilder();
             int missing = 0;
-            for (String text : textOf(pages)) {
+            File temp = File.createTempFile("read", ".pdf", exports);
+            List<String> texts;
+            try {
+                PdfPages.export(pages, temp);
+                texts = Extract.text(temp);
+            } finally {
+                temp.delete();
+            }
+            for (String text : texts) {
                 if (text.isEmpty()) missing++;
                 else all.append(all.length() == 0 ? "" : "\n\n").append(text);
             }

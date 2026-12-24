@@ -22,6 +22,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.PDXObject;
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import com.tom_roush.pdfbox.text.PDFTextStripper;
 import com.tom_roush.pdfbox.util.Matrix;
 
 import java.io.File;
@@ -30,6 +31,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -111,20 +113,7 @@ final class PdfPages {
                     for (int i : source.getValue()) {
                         Book.Page item = pages.get(i);
                         PDPage page = input.getPage(item.index);
-                        // Copy page content and inherited drawing resources. Following Parent or
-                        // annotation links could pull the rest of the source into an extract.
-                        COSDictionary data = new COSDictionary();
-                        data.setItem(COSName.TYPE, COSName.PAGE);
-                        data.setItem(COSName.MEDIA_BOX, page.getMediaBox());
-                        data.setItem(COSName.CROP_BOX, page.getCropBox());
-                        if (page.getResources() != null) data.setItem(COSName.RESOURCES, page.getResources());
-                        for (String name : new String[]{"Contents", "Group", "UserUnit", "BleedBox", "TrimBox", "ArtBox"}) {
-                            COSName key = COSName.getPDFName(name);
-                            if (page.getCOSObject().containsKey(key)) data.setItem(key, page.getCOSObject().getItem(key));
-                        }
-                        PDPage copy = new PDPage((COSDictionary) clone.cloneForNewDocument(data));
-                        copy.setRotation((page.getRotation() + item.angle) % 360);
-                        ordered[i] = copy;
+                        ordered[i] = copy(clone, page, item.angle);
                     }
                 }
             }
@@ -140,6 +129,106 @@ final class PdfPages {
         }
         try (PDDocument check = PDDocument.load(target, password, scratch(target))) {
             if (check.getNumberOfPages() != pages.size()) throw new IOException("Page count changed during export.");
+        }
+    }
+
+    /**
+     * Copies page content and inherited drawing resources. Following Parent or annotation links
+     * could pull the rest of the source into an extract.
+     */
+    private static PDPage copy(PDFCloneUtility clone, PDPage page, int angle) throws IOException {
+        COSDictionary data = new COSDictionary();
+        data.setItem(COSName.TYPE, COSName.PAGE);
+        data.setItem(COSName.MEDIA_BOX, page.getMediaBox());
+        data.setItem(COSName.CROP_BOX, page.getCropBox());
+        if (page.getResources() != null) data.setItem(COSName.RESOURCES, page.getResources());
+        for (String name : new String[]{"Contents", "Group", "UserUnit", "BleedBox", "TrimBox", "ArtBox"}) {
+            COSName key = COSName.getPDFName(name);
+            if (page.getCOSObject().containsKey(key)) data.setItem(key, page.getCOSObject().getItem(key));
+        }
+        PDPage result = new PDPage((COSDictionary) clone.cloneForNewDocument(data));
+        result.setRotation((page.getRotation() + angle) % 360);
+        return result;
+    }
+
+    private interface Edit { void apply(PDDocument pdf, PDPage page) throws IOException; }
+
+    /** The source files a job reads, kept open so each is parsed once rather than once per page. */
+    static final class Sources implements AutoCloseable {
+        /** Enough for interleaved fronts and backs without holding every photo of a long scan open. */
+        private static final int OPEN = 4;
+        private final LinkedHashMap<File, PDDocument> open = new LinkedHashMap<>(8, .75f, true);
+
+        private PDDocument get(File file) throws IOException {
+            PDDocument pdf = open.get(file);
+            if (pdf != null) return pdf;
+            if (open.size() >= OPEN) {
+                Iterator<PDDocument> eldest = open.values().iterator();
+                eldest.next().close();
+                eldest.remove();
+            }
+            pdf = PDDocument.load(file, scratch(file));
+            open.put(file, pdf);
+            return pdf;
+        }
+
+        /** Displayed size of a page in points, after rotation. */
+        float[] size(Book.Page entry) throws IOException {
+            PDPage page = get(entry.file).getPage(entry.index);
+            PDRectangle box = page.getCropBox();
+            boolean sideways = (page.getRotation() + entry.angle) % 180 != 0;
+            return sideways ? new float[]{box.getHeight(), box.getWidth()} : new float[]{box.getWidth(), box.getHeight()};
+        }
+
+        boolean hasText(Book.Page entry) throws IOException {
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setStartPage(entry.index + 1);
+            stripper.setEndPage(entry.index + 1);
+            return !stripper.getText(get(entry.file)).trim().isEmpty();
+        }
+
+        /** Writes a one-page copy of the page with a change made to it. */
+        private void edit(Book.Page entry, File target, Edit change) throws IOException {
+            PDDocument input = get(entry.file);
+            try (PDDocument out = new PDDocument(scratch(target))) {
+                out.setVersion(Math.max(out.getVersion(), input.getVersion()));
+                PDPage page = copy(new PDFCloneUtility(out), input.getPage(entry.index), entry.angle);
+                out.addPage(page);
+                change.apply(out, page);
+                out.save(target);
+            }
+        }
+
+        @Override public void close() throws IOException {
+            for (PDDocument pdf : open.values()) pdf.close();
+            open.clear();
+        }
+
+        /**
+         * Writes a one-page copy with invisible text over the words, so the page can be searched.
+         * The font is Tesseract's glyphless one: nothing is drawn, and each character code is its own
+         * UTF-16 value, so any script can be searched and copied.
+         */
+        void searchable(Book.Page entry, List<Word> words, byte[] glyphless, File target) throws IOException {
+            edit(entry, target, (pdf, page) -> addText(pdf, page, words, glyphless));
+        }
+
+        /**
+         * Writes a one-page copy with a signature picture drawn on it. The box is given as fractions of
+         * the displayed page. This is a visual mark, not a cryptographic signature.
+         */
+        void sign(Book.Page entry, Bitmap signature, float x, float y, float width, float height,
+                  File target) throws IOException {
+            edit(entry, target, (pdf, page) -> {
+                PDRectangle box = page.getCropBox();
+                float[] m = Stamp.matrix(x, y, width, height, box.getLowerLeftX(), box.getLowerLeftY(),
+                    box.getWidth(), box.getHeight(), page.getRotation());
+                PDImageXObject image = LosslessFactory.createFromImage(pdf, signature);
+                try (PDPageContentStream content = new PDPageContentStream(
+                        pdf, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
+                    content.drawImage(image, new Matrix(m[0], m[1], m[2], m[3], m[4], m[5]));
+                }
+            });
         }
     }
 
@@ -198,53 +287,42 @@ final class PdfPages {
         }
     }
 
-    /**
-     * Writes a one-page copy with invisible text over the words, so the page can be searched.
-     * The font is Tesseract's glyphless one: nothing is drawn, and each character code is its own
-     * UTF-16 value, so any script can be searched and copied.
-     */
     static void searchable(Book.Page entry, List<Word> words, byte[] glyphless, File target) throws IOException {
-        List<Book.Page> one = new ArrayList<>();
-        one.add(entry);
-        File temp = File.createTempFile("plain", ".pdf", target.getParentFile());
-        try {
-            export(one, temp);
-            try (PDDocument pdf = PDDocument.load(temp, scratch(target))) {
-                PDPage page = pdf.getPage(0);
-                PDRectangle box = page.getCropBox();
-                if (page.getResources() == null) page.setResources(new PDResources());
-                COSDictionary resources = page.getResources().getCOSObject();
-                COSDictionary fonts = (COSDictionary) resources.getDictionaryObject(COSName.FONT);
-                COSDictionary copy = fonts == null ? new COSDictionary() : new COSDictionary(fonts);
-                COSName name = COSName.getPDFName("PDFolioText");
-                copy.setItem(name, glyphlessFont(pdf, glyphless));
-                resources.setItem(COSName.FONT, copy);
-                StringBuilder text = new StringBuilder("BT 3 Tr /PDFolioText 1 Tf\n");
-                for (Word word : words) {
-                    StringBuilder codes = new StringBuilder();
-                    for (int i = 0; i < word.text.length(); i++) {
-                        char c = word.text.charAt(i);
-                        if (!Character.isSurrogate(c) && !Character.isISOControl(c)) {
-                            codes.append(String.format("%04X", (int) c));
-                        }
-                    }
-                    if (codes.length() == 0) continue;
-                    // Every character is half a unit wide; stretch the word to its box.
-                    float length = codes.length() / 4 * .5f;
-                    float[] m = Stamp.matrix(word.x, word.y, word.width, word.height, box.getLowerLeftX(),
-                        box.getLowerLeftY(), box.getWidth(), box.getHeight(), page.getRotation());
-                    text.append(String.format(Locale.ROOT, "%.4f %.4f %.4f %.4f %.3f %.3f Tm <%s> Tj\n",
-                        m[0] / length, m[1] / length, m[2], m[3], m[4], m[5], codes));
+        try (Sources sources = new Sources()) {
+            sources.searchable(entry, words, glyphless, target);
+        }
+    }
+
+    private static void addText(PDDocument pdf, PDPage page, List<Word> words, byte[] glyphless) throws IOException {
+        PDRectangle box = page.getCropBox();
+        if (page.getResources() == null) page.setResources(new PDResources());
+        COSDictionary resources = page.getResources().getCOSObject();
+        COSDictionary fonts = (COSDictionary) resources.getDictionaryObject(COSName.FONT);
+        COSDictionary copy = fonts == null ? new COSDictionary() : new COSDictionary(fonts);
+        COSName name = COSName.getPDFName("PDFolioText");
+        copy.setItem(name, glyphlessFont(pdf, glyphless));
+        resources.setItem(COSName.FONT, copy);
+        StringBuilder text = new StringBuilder("BT 3 Tr /PDFolioText 1 Tf\n");
+        for (Word word : words) {
+            StringBuilder codes = new StringBuilder();
+            for (int i = 0; i < word.text.length(); i++) {
+                char c = word.text.charAt(i);
+                if (!Character.isSurrogate(c) && !Character.isISOControl(c)) {
+                    codes.append(String.format("%04X", (int) c));
                 }
-                text.append("ET\n");
-                try (PDPageContentStream content = new PDPageContentStream(
-                        pdf, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
-                    content.appendRawCommands(text.toString());
-                }
-                pdf.save(target);
             }
-        } finally {
-            temp.delete();
+            if (codes.length() == 0) continue;
+            // Every character is half a unit wide; stretch the word to its box.
+            float length = codes.length() / 4 * .5f;
+            float[] m = Stamp.matrix(word.x, word.y, word.width, word.height, box.getLowerLeftX(),
+                box.getLowerLeftY(), box.getWidth(), box.getHeight(), page.getRotation());
+            text.append(String.format(Locale.ROOT, "%.4f %.4f %.4f %.4f %.3f %.3f Tm <%s> Tj\n",
+                m[0] / length, m[1] / length, m[2], m[3], m[4], m[5], codes));
+        }
+        text.append("ET\n");
+        try (PDPageContentStream content = new PDPageContentStream(
+                pdf, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
+            content.appendRawCommands(text.toString());
         }
     }
 
@@ -324,41 +402,16 @@ final class PdfPages {
         }
     }
 
-    /** Displayed size of a page in points, after rotation. */
     static float[] size(Book.Page entry) throws IOException {
-        try (PDDocument pdf = PDDocument.load(entry.file, scratch(entry.file))) {
-            PDPage page = pdf.getPage(entry.index);
-            PDRectangle box = page.getCropBox();
-            boolean sideways = (page.getRotation() + entry.angle) % 180 != 0;
-            return sideways ? new float[]{box.getHeight(), box.getWidth()} : new float[]{box.getWidth(), box.getHeight()};
+        try (Sources sources = new Sources()) {
+            return sources.size(entry);
         }
     }
 
-    /**
-     * Writes a one-page copy with a signature picture drawn on it. The box is given as fractions of
-     * the displayed page. This is a visual mark, not a cryptographic signature.
-     */
     static void sign(Book.Page entry, Bitmap signature, float x, float y, float width, float height,
                      File target) throws IOException {
-        List<Book.Page> one = new ArrayList<>();
-        one.add(entry);
-        File temp = File.createTempFile("unsigned", ".pdf", target.getParentFile());
-        try {
-            export(one, temp);
-            try (PDDocument pdf = PDDocument.load(temp, scratch(target))) {
-                PDPage page = pdf.getPage(0);
-                PDRectangle box = page.getCropBox();
-                float[] m = Stamp.matrix(x, y, width, height, box.getLowerLeftX(), box.getLowerLeftY(),
-                    box.getWidth(), box.getHeight(), page.getRotation());
-                PDImageXObject image = LosslessFactory.createFromImage(pdf, signature);
-                try (PDPageContentStream content = new PDPageContentStream(
-                        pdf, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
-                    content.drawImage(image, new Matrix(m[0], m[1], m[2], m[3], m[4], m[5]));
-                }
-                pdf.save(target);
-            }
-        } finally {
-            temp.delete();
+        try (Sources sources = new Sources()) {
+            sources.sign(entry, signature, x, y, width, height, target);
         }
     }
 }

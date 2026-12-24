@@ -32,7 +32,7 @@ final class Home {
                 TextView heading = new TextView(context);
                 heading.setText(group);
                 heading.setTextSize(15);
-                heading.setTextColor(0xff08786e);
+                heading.setTextColor(Ui.TEAL);
                 heading.setTypeface(Typeface.DEFAULT_BOLD);
                 heading.setAccessibilityHeading(android.os.Build.VERSION.SDK_INT >= 28);
                 heading.setPadding(Math.round(4 * density), Math.round(14 * density), 0, Math.round(4 * density));
@@ -82,7 +82,7 @@ final class Home {
         TextView title = new TextView(context);
         title.setText(tool.title);
         title.setTextSize(12);
-        title.setTextColor(0xff142641);
+        title.setTextColor(Ui.NAVY);
         title.setGravity(Gravity.CENTER);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);

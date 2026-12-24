@@ -1,5 +1,7 @@
 package com.daverage.pdfolio;
 
+import static com.daverage.pdfolio.Ui.*;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -18,18 +20,15 @@ import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
 import android.widget.*;
 
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class MainActivity extends Activity {
     private static final int OPEN = 1, SAVE = 2, SCAN = 3, FOLDER = 4, TEXT = 5;
-    private static final int NAVY = 0xff142641, TEAL = 0xff08786e, MUTED = 0xff51647d;
-    private static final int WHITE = Color.WHITE, PALE = 0xffdbf4ef, LIGHT = 0xfff3f6fa;
+    private static final int WHITE = Color.WHITE;
     private Workspace work;
     private Book book;
     private GridView grid;
@@ -38,6 +37,7 @@ public final class MainActivity extends Activity {
     private TextView hint;
     private Button add, scan, more, undo, count, earlier, later, tools, preview, export, cancel;
     private ToolDialogs dialogs;
+    private SaveDialogs saving;
     /** A tool waiting for the user to tap the page it applies to. */
     private Tool choosing;
     private String textToSave;
@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
         book = work.book;
         home = saved != null && saved.getBoolean("home");
         dialogs = new ToolDialogs(this, work);
+        saving = new SaveDialogs(this, work);
         layout();
         work.attach(this);
         updates = new Updates(this);
@@ -168,15 +169,7 @@ public final class MainActivity extends Activity {
 
     private void layout() {
         LinearLayout root = row(true);
-        // Android 15 draws behind the status bar, so its white icons need the navy behind them.
-        root.setBackgroundColor(android.os.Build.VERSION.SDK_INT >= 35 ? NAVY : LIGHT);
-        if (android.os.Build.VERSION.SDK_INT >= 35) {
-            root.setOnApplyWindowInsetsListener((v, insets) -> {
-                android.graphics.Insets padding = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                v.setPadding(padding.left, padding.top, padding.right, padding.bottom);
-                return insets;
-            });
-        }
+        Ui.fullScreen(root);
         LinearLayout bar = row(false);
         bar.setPadding(dp(12), dp(8), dp(12), dp(8));
         bar.setBackgroundColor(NAVY);
@@ -265,7 +258,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, dp(52));
         gap.setMargins(dp(4), dp(6), dp(4), dp(8));
         welcome.addView(resume, gap);
-        fresh = button("Start a new PDF", 0xffffeded, 0xff972e37, this::startOver);
+        fresh = button("Start a new PDF", DANGER_PALE, DANGER, this::startOver);
         LinearLayout.LayoutParams below = new LinearLayout.LayoutParams(-1, dp(52));
         below.setMargins(dp(4), 0, dp(4), dp(8));
         welcome.addView(fresh, below);
@@ -288,13 +281,13 @@ public final class MainActivity extends Activity {
         equal(selection, earlier);
         equal(selection, later);
         equal(selection, button("Rotate", PALE, TEAL, () -> { book.rotate(); refresh(); }));
-        equal(selection, button("Remove", 0xffffeded, 0xff972e37, () -> { book.remove(); refresh(); }));
+        equal(selection, button("Remove", DANGER_PALE, DANGER, () -> { book.remove(); refresh(); }));
         actions.addView(selection, -1, -2);
         LinearLayout bottom = row(false);
         count = button("", WHITE, TEAL, () -> { book.deselect(); refresh(); });
         tools = button("Tools", PALE, TEAL, this::toolSheet);
-        preview = button("Preview", WHITE, NAVY, this::preview);
-        export = button("Save PDF", TEAL, WHITE, this::export);
+        preview = button("Preview", WHITE, NAVY, () -> dialogs.preview());
+        export = button("Save PDF", TEAL, WHITE, () -> saving.export(null));
         equal(bottom, count);
         equal(bottom, tools);
         equal(bottom, preview);
@@ -399,11 +392,11 @@ public final class MainActivity extends Activity {
         switch (tool) {
             case CLEAN: dialogs.clean(); break;
             case OCR: dialogs.recognise(); break;
-            case SPLIT: split(); break;
+            case SPLIT: saving.split(); break;
             case REORDER: message("Hold a page and drag it, or select pages and use Earlier and Later."); break;
             case INTERLEAVE: dialogs.interleave(); break;
             case PASSWORD:
-            case SMALLER: export(tool); break;
+            case SMALLER: saving.export(tool); break;
             case IMAGES: work.toImages(scope()); break;
             case TEXT: work.readText(scope()); break;
             case PICTURES: work.extractPictures(scope()); break;
@@ -423,8 +416,8 @@ public final class MainActivity extends Activity {
     private List<Book.Page> scope() { return book.snapshot(book.count() > 0); }
 
     private void onPage(Tool tool, Book.Page page) {
-        if (tool == Tool.SIGN) sign(page);
-        else dialogs.redact(page);
+        if (tool == Tool.SIGN) dialogs.sign(page);
+        else work.openRedaction(page);
     }
 
     private void toolSheet() {
@@ -449,6 +442,10 @@ public final class MainActivity extends Activity {
         window.setLayout(-1, (int) (getResources().getDisplayMetrics().heightPixels * 0.78));
     }
 
+    void place(Book.Page page, Bitmap picture, Bitmap signature) { dialogs.place(page, picture, signature); }
+
+    void redaction(Book.Page page, Bitmap picture) { dialogs.redact(page, picture); }
+
     void showText(String text, int without) { dialogs.text(text, without); }
 
     /** A language arrived: choose it and return to the recognition screen. */
@@ -464,19 +461,11 @@ public final class MainActivity extends Activity {
             .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "PDFolio text.txt"), TEXT);
     }
 
-    private EditText passwordField(String hint) {
+    EditText passwordField(String hint) {
         EditText input = new EditText(this);
         input.setHint(hint);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        return input;
-    }
-
-    private EditText nameField(String name) {
-        EditText input = new EditText(this);
-        input.setHint("File name");
-        input.setSingleLine(true);
-        input.setText(name);
         return input;
     }
 
@@ -487,12 +476,6 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(form);
         return scroll;
-    }
-
-    private static String fileName(EditText field, String fallback) {
-        String name = field.getText().toString().replaceAll("[\\\\/:*?\"<>|]", " ").trim();
-        if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) name = name.substring(0, name.length() - 4).trim();
-        return name.isEmpty() ? fallback : name;
     }
 
     private void menu() {
@@ -539,95 +522,6 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Discard", null)
             .setNeutralButton("Retake", (d, which) -> scan())
             .setPositiveButton("Add page", (d, which) -> work.addScan(photo, view.corners())).show();
-    }
-
-    private void sign(Book.Page page) {
-        Views.Pad pad = new Views.Pad(this);
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(MUTED);
-        frame.setPadding(dp(2), dp(2), dp(2), dp(2));
-        frame.addView(pad, -1, dp(200));
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Draw your signature")
-            .setView(padded(frame, label("A picture of your signature, not a digital certificate.", 13, MUTED, false)))
-            .setNegativeButton("Cancel", null).setNeutralButton("Clear", null).setPositiveButton("Next", null).create();
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> pad.clear());
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            Bitmap signature = pad.signature();
-            if (signature == null) { message("Draw your signature first."); return; }
-            dialog.dismiss();
-            place(page, signature);
-        });
-    }
-
-    private void place(Book.Page page, Bitmap signature) {
-        Bitmap shown;
-        try { shown = FilesIO.render(page, 1400); }
-        catch (java.io.IOException | RuntimeException e) { message("Couldn’t open this page."); return; }
-        Views.Place view = new Views.Place(this, shown, signature);
-        SeekBar size = new SeekBar(this);
-        size.setMax(70);
-        size.setProgress(25);
-        size.setContentDescription("Signature size");
-        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar bar, int value, boolean user) { view.width((value + 10) / 100f); }
-            public void onStartTrackingTouch(SeekBar bar) { }
-            public void onStopTrackingTouch(SeekBar bar) { }
-        });
-        LinearLayout form = row(true);
-        form.addView(view, -1, (int) (getResources().getDisplayMetrics().heightPixels * 0.55));
-        form.addView(size, -1, dp(48));
-        new AlertDialog.Builder(this).setTitle("Drag into place").setView(form).setNegativeButton("Cancel", null)
-            .setPositiveButton("Add signature", (d, which) -> work.sign(page, signature, view.box())).show();
-    }
-
-    private void split() {
-        if (book.size() < 2) { message("Add at least two pages to split."); return; }
-        RadioGroup mode = new RadioGroup(this);
-        String[] choices = {"Before selected pages", "Every N pages", "Each page as its own file"};
-        for (int i = 0; i < choices.length; i++) {
-            RadioButton option = new RadioButton(this);
-            option.setText(choices[i]);
-            option.setId(i + 1);
-            mode.addView(option, -1, dp(48));
-        }
-        EditText every = new EditText(this);
-        every.setHint("Pages in each file");
-        every.setInputType(InputType.TYPE_CLASS_NUMBER);
-        every.setText("2");
-        EditText name = nameField("Part");
-        TextView summary = label("", 14, MUTED, false);
-        List<Book.Page> pages = book.snapshot(false);
-        List<Integer> marks = new ArrayList<>();
-        for (int i = 0; i < pages.size(); i++) if (book.checked(i)) marks.add(i);
-        List<int[]> ranges = new ArrayList<>();
-        Runnable update = () -> {
-            int chosen = mode.getCheckedRadioButtonId();
-            every.setVisibility(chosen == 2 ? View.VISIBLE : View.GONE);
-            int n = 0;
-            try { n = Integer.parseInt(every.getText().toString()); }
-            catch (NumberFormatException ignored) { /* Empty or too large: no ranges. */ }
-            ranges.clear();
-            ranges.addAll(chosen == 1 ? Split.before(marks, pages.size())
-                : Split.every(chosen == 2 ? n : 1, pages.size()));
-            summary.setText(Split.describe(ranges)
-                + (chosen == 1 && ranges.size() < 2 ? "\nSelect the pages where new files should start." : "")
-                + "\nSplit files are not password protected.");
-        };
-        mode.setOnCheckedChangeListener((group, id) -> update.run());
-        every.addTextChangedListener(new android.text.TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-            public void onTextChanged(CharSequence s, int start, int before, int count) { }
-            public void afterTextChanged(android.text.Editable s) { update.run(); }
-        });
-        // Marking only the first page would not split anything.
-        mode.check(Split.before(marks, pages.size()).size() > 1 ? 1 : 3);
-        update.run();
-        new AlertDialog.Builder(this).setTitle("Split into files").setView(padded(mode, every, name, summary))
-            .setNegativeButton("Cancel", null).setPositiveButton("Choose folder", (d, which) -> {
-                if (ranges.size() < 2) message("That would make only one file.");
-                else work.prepareSplit(new ArrayList<>(ranges), fileName(name, "Part"));
-            }).show();
     }
 
     void folder() {
@@ -743,68 +637,6 @@ public final class MainActivity extends Activity {
             home = false;
             work.openCapture(Captures.file(this));
         }
-    }
-
-    private void preview() {
-        List<Book.Page> pages = book.snapshot(false);
-        int[] position = {book.count() == 0 ? 0 : pages.indexOf(book.snapshot(true).get(0))};
-        ImageView image = new ImageView(this);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Preview").setView(image)
-            .setNegativeButton("Previous", null).setNeutralButton("Close", null).setPositiveButton("Next", null).create();
-        dialog.show();
-        dialog.getWindow().setLayout(-1, (int)(getResources().getDisplayMetrics().heightPixels * 0.86));
-        Button back = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-        Button next = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        Runnable draw = () -> {
-            int index = position[0];
-            dialog.setTitle("Page " + (index + 1) + " of " + pages.size());
-            back.setEnabled(index > 0);
-            next.setEnabled(index < pages.size()-1);
-            work.render(image, pages.get(index), true);
-        };
-        back.setOnClickListener(v -> { position[0]--; draw.run(); });
-        next.setOnClickListener(v -> { position[0]++; draw.run(); });
-        dialog.setOnDismissListener(d -> image.setTag(null));
-        draw.run();
-    }
-
-    private void export() { export(null); }
-
-    /** The preset is the start screen tool that led here, if any. */
-    private void export(Tool preset) {
-        boolean partial = book.count() > 0 && book.count() < book.size();
-        String[] choices = partial ? new String[]{"All pages (" + book.size() + ")", "Selected pages only (" + book.count() + ")"}
-            : new String[]{"All pages (" + book.size() + ")"};
-        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(preset == Tool.SMALLER ? "Save a smaller PDF"
-            : preset == Tool.PASSWORD ? "Save with a password" : "Save a new PDF");
-        RadioGroup scope = new RadioGroup(this);
-        for (int i=0; i<choices.length; i++) {
-            RadioButton option = new RadioButton(this);
-            option.setText(choices[i]);
-            option.setId(View.generateViewId());
-            scope.addView(option, -1, dp(48));
-            option.setChecked(i == (partial ? 1 : 0));
-        }
-        EditText name = nameField("");
-        name.setHint(partial ? "File name (Extracted pages)" : "File name (PDFolio)");
-        CheckBox smaller = new CheckBox(this);
-        smaller.setText("Smaller file (reduces picture quality)");
-        smaller.setMinimumHeight(dp(48));
-        smaller.setChecked(preset == Tool.SMALLER);
-        EditText password = passwordField(preset == Tool.PASSWORD ? "New password" : "Password (optional)");
-        CheckBox share = new CheckBox(this);
-        share.setText("Share after saving");
-        share.setMinimumHeight(dp(48));
-        TextView notice = label("Saves page content only. Comments, links, bookmarks and accessibility tags are omitted. Originals stay unchanged. Without a password here, the new PDF is not protected.", 14, MUTED, false);
-        notice.setGravity(Gravity.START);
-        View[] fields = preset == Tool.PASSWORD ? new View[]{password, scope, name, smaller, share, notice}
-            : new View[]{scope, name, smaller, password, share, notice};
-        builder.setView(padded(fields))
-            .setNegativeButton("Cancel", null).setPositiveButton("Choose location", (dialog, which) -> {
-                boolean selected = partial && ((RadioButton)scope.getChildAt(1)).isChecked();
-                work.prepare(selected, fileName(name, selected ? "Extracted pages" : "PDFolio") + ".pdf",
-                    smaller.isChecked(), password.getText().toString(), share.isChecked());
-            }).show();
     }
 
     void destination(String name) {

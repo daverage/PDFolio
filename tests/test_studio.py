@@ -146,8 +146,17 @@ class Actions(unittest.TestCase):
                 w.bookmark()
             self.assertIn([1, "Section", 3], s.outline(w.docs, w.pages))
             options = ExportPanel(w, [w.pages])
-            options.preset.setCurrentIndex(4)
+            options.choose("size")
             self.assertEqual(options.options().limit, 5000000)
+            options.request(("high", "annotations", "numbers"), title="Named", target=2)
+            named = options.options()
+            self.assertEqual((named.adaptive, named.limit, named.title), ("high", 0, "Named"))
+            self.assertEqual(
+                (named.metadata, named.annotations, named.attachments, named.numbers),
+                (False, True, False, True),
+            )
+            options.request(target=2)
+            self.assertEqual(options.options().limit, 2000000)
             with s.compose(w.docs, w.pages) as doc:
                 health = Health(w, doc)
                 self.assertTrue(health.issues)

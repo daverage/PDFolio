@@ -75,7 +75,7 @@ def orientation(rgb):
     # Compare recognition of the four rotations. Abstain on weak evidence.
     from pdfolio import studio
 
-    if not studio.tessdir() or not (studio.tessdir() / "eng.traineddata").exists():
+    if not studio.has_english():
         raise ValueError("Orientation detection requires English OCR data.")
     import re
 
@@ -83,9 +83,7 @@ def orientation(rgb):
     for k in range(4):
         arr = np.ascontiguousarray(np.rot90(rgb, -k))
         pix = pdf.Pixmap(pdf.csRGB, arr.shape[1], arr.shape[0], arr.tobytes(), False)
-        with pdf.open(
-            stream=pix.pdfocr_tobytes(tessdata=str(studio.tessdir()), language="eng")
-        ) as d:
+        with studio.recognise(pix) as d:
             words = re.findall(r"[a-zA-Z]{3,}", d[0].get_text().lower())
             scores.append(
                 sum(
