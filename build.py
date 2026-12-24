@@ -66,5 +66,14 @@ if sys.platform == "darwin":
     info = bundle / "Contents" / "Info.plist"
     fields = plistlib.loads(info.read_bytes())
     fields.update(CFBundleShortVersionString=__version__, CFBundleVersion=__version__)
+    # Lets the print menu and "Open With" hand PDFs over, without becoming the default.
+    fields["CFBundleDocumentTypes"] = [
+        {
+            "CFBundleTypeName": "PDF document",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["com.adobe.pdf"],
+        }
+    ]
     info.write_bytes(plistlib.dumps(fields))
     subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)

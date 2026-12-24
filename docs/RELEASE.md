@@ -1,13 +1,14 @@
-## PDFolio 0.9.1
+## PDFolio 0.10.0
 
 PDFolio is a visual PDF organiser for macOS, Windows, Linux and Android. Your documents stay on your device: no account, cloud service or AI model is required.
 
-- **New in 0.9.1:** the Android start screen fills the height of the phone. Cleaning and reading long scans is quicker, and the sign and redact screens no longer freeze while a page is drawn.
+- **New in 0.10.0: Print to PDFolio.** Print from any app and the pages arrive in PDFolio, laid out exactly as that app made them. On Android choose **⋮ → Print to PDFolio**; on Mac and Windows choose **More** and add it once. Not available on Linux.
+- **Windows printing is new and has not been tried by hand.** It uses the built-in Microsoft Print to PDF driver and asks for administrator permission once. Keep PDFolio open while you print. Please report problems.
 - **Android tools:** scan cleanup, text recognition (English built in, 26 more languages to download), redaction, get text or pictures, PDF to images and fronts + backs, on a start screen grouped by task.
 - **Updates:** every app checks GitHub for a new version once a day and installs it only if you say so. Turn the check off from **More** on desktop or **About PDFolio** on Android.
 - **Android start screen:** tap the app icon or press Back to return to it without losing your pages.
 
-**Updating:** from 0.9.0 the app offers this update itself. Coming from 0.7.0 or earlier, install it by hand this once.
+**Updating:** from 0.9.0 or later the app offers this update itself. Coming from 0.7.0 or earlier, install it by hand this once.
 
 **On Android, uninstall any earlier preview first** (save your work before you do). Releases from 0.9.0 use a permanent signing key, so later updates install over the top.
 
@@ -24,4 +25,4 @@ The Mac app is ad hoc signed and not notarised. Windows binaries are unsigned. S
 
 Keep your original documents. To resume a saved project, add the same original files and open the .folio file from More. Review redactions and document health results manually. The optional veraPDF and pyHanko tools are not included.
 
-[User guide](https://github.com/daverage/PDFolio/blob/v0.9.1/docs/GUIDE.md) · [Issues](https://github.com/daverage/PDFolio/issues)
+[User guide](https://github.com/daverage/PDFolio/blob/v0.10.0/docs/GUIDE.md) · [Issues](https://github.com/daverage/PDFolio/issues)

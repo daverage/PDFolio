@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pdfolio import ROOT, __version__, assist, interface, recipes, studio, updates
+from pdfolio import ROOT, __version__, assist, interface, printing, recipes, studio, updates
 from pdfolio.panels import ExportPanel, Health, busy, preview, redact, sign_pdf
 
 
@@ -826,8 +826,10 @@ def main():
         print(f"PDFolio {__version__} self-test passed")
         return
     desk = Desk()
+    receiver = printing.Receiver(desk)
     updater = updates.Updater(desk)
     desk.show()
     desk.add(sys.argv[1:])
+    QTimer.singleShot(0, receiver.check)
     QTimer.singleShot(2000, updater.startup)
     sys.exit(app.exec())

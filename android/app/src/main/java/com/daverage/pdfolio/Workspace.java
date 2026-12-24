@@ -20,6 +20,8 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -171,6 +173,33 @@ final class Workspace {
                 if (!errors.isEmpty()) screen.message(errors.size() + " file(s) skipped. " + errors.get(0));
             };
         });
+    }
+
+    /** Takes in whatever has been printed to PDFolio since last time. */
+    boolean printed() {
+        File[] waiting = Printing.inbox(context).listFiles((dir, name) -> name.endsWith(".pdf"));
+        if (busy || waiting == null || waiting.length == 0) return false;
+        Arrays.sort(waiting, Comparator.comparingLong(File::lastModified));
+        submit(() -> {
+            List<Book.Page> added = new ArrayList<>();
+            int failed = 0;
+            for (File file : waiting) {
+                File source = File.createTempFile("source", ".pdf", folder);
+                if (!file.renameTo(source)) continue;
+                try {
+                    added.addAll(PdfPages.inspect(source, file.getName()));
+                } catch (IOException | RuntimeException e) {
+                    source.delete();
+                    failed++;
+                }
+            }
+            int skipped = failed;
+            return () -> {
+                book.add(added);
+                if (skipped > 0) screen.message(skipped + " printed file(s) couldn’t be read.");
+            };
+        });
+        return true;
     }
 
     void unlock(FilesIO.NeedsPassword source, String password) {

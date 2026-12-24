@@ -70,6 +70,14 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (work.printed()) {
+            home = false;
+            refresh();
+        }
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handle(intent);
@@ -478,7 +486,7 @@ public final class MainActivity extends Activity {
 
     private void menu() {
         PopupMenu menu = new PopupMenu(this, more);
-        String[] items = {"Duplicate selected", "Insert blank page", "Start over", "Check for updates", "About", "Start screen"};
+        String[] items = {"Duplicate selected", "Insert blank page", "Start over", "Check for updates", "About", "Print to PDFolio", "Start screen"};
         // The start screen leads the menu; ids stay with their actions.
         for (int i = 0; i < items.length; i++) menu.getMenu().add(0, i, i == items.length - 1 ? 0 : i + 1, items[i]);
         menu.getMenu().findItem(0).setEnabled(book.count() > 0);
@@ -489,7 +497,8 @@ public final class MainActivity extends Activity {
                 case 1: work.blank(); break;
                 case 2: startOver(); break;
                 case 3: updates.check(true); break;
-                case 5: showHome(true); break;
+                case 5: printing(); break;
+                case 6: showHome(true); break;
                 default: about();
             }
             return true;
@@ -656,6 +665,19 @@ public final class MainActivity extends Activity {
 
     void message(String text) {
         Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+    }
+
+    private void printing() {
+        new AlertDialog.Builder(this).setTitle("Print to PDFolio")
+            .setMessage("Switch PDFolio on in Android’s printing settings. Then choose Print in any app and pick PDFolio. The page arrives here laid out exactly as that app made it.")
+            .setPositiveButton("Printing settings", (d, which) -> {
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 0);
+                }
+                try { startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)); }
+                catch (RuntimeException e) { message("Open Settings and search for Printing."); }
+            })
+            .setNegativeButton("Close", null).show();
     }
 
     private void about() {

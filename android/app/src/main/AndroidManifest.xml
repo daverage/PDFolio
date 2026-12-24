@@ -2,6 +2,8 @@
     <!-- Used only for app updates and recognition languages the user asks to download. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- To say a printed document has arrived; asked for only when printing is set up. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:theme="@style/PDFolio" android:label="PDFolio"
         android:icon="@drawable/pdfolio" android:allowBackup="false"
         android:usesCleartextTraffic="false">
@@ -25,6 +27,12 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <service android:name=".Printing" android:exported="true" android:label="PDFolio"
+            android:permission="android.permission.BIND_PRINT_SERVICE">
+            <intent-filter>
+                <action android:name="android.printservice.PrintService" />
+            </intent-filter>
+        </service>
         <provider android:name=".Captures" android:authorities="com.daverage.pdfolio.captures"
             android:exported="false" android:grantUriPermissions="true" />
     </application>

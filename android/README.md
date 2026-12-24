@@ -25,6 +25,10 @@ Your arrangement is kept when you close the app. PDFolio holds working copies, i
 
 **Sign** is not a certificate-based digital signature.
 
+## Print to PDFolio
+
+Choose **⋮ → Print to PDFolio** and switch PDFolio on in Android's printing settings. Then use **Print** in any app, pick **PDFolio** and tap the notification. The page keeps that app's layout. The printed file stays on the device.
+
 ## Scope and privacy
 
 The app organises pages. Page content and drawing resources are copied directly, so searchable pages retain their text. Comments, links, bookmarks and accessibility tags are not kept, and PDF forms are not supported. **Smaller file** re-encodes large pictures at lower quality. Photo and scan pages are downsampled for phone memory. Text recognition makes mistakes, so check anything important. There is no office conversion or accessibility repair. Nothing is uploaded; scanning uses your phone's camera app. The network is used only for updates and for recognition languages you choose to download from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast); each is checked against a pinned SHA-256.

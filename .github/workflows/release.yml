@@ -58,6 +58,11 @@ jobs:
           python build.py
           python tests/check_frozen_update.py
           mkdir -p release
+      - name: Check printing to PDFolio
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python tests/check_windows_printer.py
       - name: Verify and archive Linux application
         if: runner.os == 'Linux'
         run: |

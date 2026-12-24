@@ -66,6 +66,16 @@ Select one or more pages and choose **More → Restore scans or crop**. Use the 
 
 Select one page and choose **More → Edit steps** to drag steps into a new order or uncheck them. Replaying starts from the original. Redacted pages lock this editor so earlier transformations cannot shift redaction boxes.
 
+## Print to PDFolio
+
+Print from any app and the pages arrive in PDFolio laid out exactly as that app made them.
+
+- **Mac:** choose **More → Add “Send to PDFolio” to print menus** once. Then open the **PDF** menu in any print window and choose **Send to PDFolio**.
+- **Windows:** choose **More → Add a PDFolio printer…** once and allow the administrator prompt. Then print to **PDFolio**. It uses the built-in Microsoft Print to PDF driver. Keep PDFolio open: if it is closed, only the latest print waits for you.
+- **Android:** choose **⋮ → Print to PDFolio**, switch PDFolio on in the printing settings, then print to **PDFolio** and tap the notification. Android asks you to confirm the first time.
+
+Desktop copies of printed documents are removed after a week, so export anything you want to keep. Linux is not supported.
+
 ## Arrange
 
 Drop PDFs, JPEGs and PNGs on the window or choose Add files. Drag a page to the green line. Shift selects a range and Command (Ctrl on Windows/Linux) adds individual pages. Double-click to preview. Use Rotate, Earlier, Later, Remove, Undo and Redo or open **More** for the following actions.
