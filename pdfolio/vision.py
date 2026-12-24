@@ -22,9 +22,7 @@ def gray(rgb):
 def skew(g):
     # Estimate the angle shared by horizontal baselines, ignoring vertical rules.
     mask = cv.threshold(g, 0, 255, cv.THRESH_BINARY_INV + cv.THRESH_OTSU)[1]
-    joined = cv.morphologyEx(
-        mask, cv.MORPH_CLOSE, np.ones((1, max(5, g.shape[1] // 60)), np.uint8)
-    )
+    joined = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((1, max(5, g.shape[1] // 60)), np.uint8))
     lines = cv.HoughLinesP(
         cv.Canny(joined, 50, 120),
         1,
@@ -137,9 +135,7 @@ def restore(rgb, ops):
             mat[:, 2] += [(nw - w) / 2, (nh - h) / 2]
             img = cv.warpAffine(img, mat, (nw, nh), borderValue=(255, 255, 255))
     if "shadows" in ops:
-        small = cv.resize(
-            img, (max(8, w // 12), max(8, h // 12)), interpolation=cv.INTER_AREA
-        )
+        small = cv.resize(img, (max(8, w // 12), max(8, h // 12)), interpolation=cv.INTER_AREA)
         paper = cv.GaussianBlur(cv.dilate(small, np.ones((7, 7), np.uint8)), (9, 9), 0)
         img = cv.divide(
             img, cv.resize(paper, (img.shape[1], img.shape[0])).clip(32, 255), scale=255
@@ -149,9 +145,7 @@ def restore(rgb, ops):
         if high - low > 25:
             img = cv.LUT(
                 img,
-                np.clip((np.arange(256) - low) * 255 / (high - low), 0, 255).astype(
-                    "uint8"
-                ),
+                np.clip((np.arange(256) - low) * 255 / (high - low), 0, 255).astype("uint8"),
             )
     if "noise" in ops:
         g = gray(img)
@@ -236,10 +230,7 @@ def optimise(doc, mode):
         sample = gray(cv.resize(arr, (400, 400), interpolation=cv.INTER_AREA))
         hist = np.bincount(sample.ravel(), minlength=256) / sample.size
         # Flat colours and sharp edges indicate slides, screenshots or line art.
-        if (
-            np.sort(hist)[-5:].sum() > 0.70
-            or np.mean(cv.Canny(sample, 80, 160) > 0) > 0.21
-        ):
+        if np.sort(hist)[-5:].sum() > 0.70 or np.mean(cv.Canny(sample, 80, 160) > 0) > 0.21:
             continue
         ratio = min(1, max(1, side * dpi / 72) / max(w, h))
         for scale, q in [

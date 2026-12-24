@@ -2,19 +2,20 @@ import os
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from io import BytesIO
-from pathlib import Path
 import tempfile
 import unittest
+from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from docx import Document
 import pymupdf as pdf
+from docx import Document
 from PySide6.QtWidgets import QApplication
 
-from pdfolio import commands, conversion as c, studio
+from pdfolio import commands, studio
+from pdfolio import conversion as c
 from pdfolio.convert_ui import Convert
 from pdfolio.desktop import Desk
 
@@ -23,9 +24,7 @@ def sample(grid=False):
     doc = pdf.open()
     page = doc.new_page(width=520, height=640)
     page.insert_text((30, 50), "Coastal survey", fontsize=25)
-    page.insert_text(
-        (30, 84), "The team visited the coast to monitor changes in the shoreline"
-    )
+    page.insert_text((30, 84), "The team visited the coast to monitor changes in the shoreline")
     page.insert_text((30, 98), "and checked the tide levels at four locations.")
     cells = [
         ["Station name", "Code", "Depth"],

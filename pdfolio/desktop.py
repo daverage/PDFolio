@@ -98,9 +98,7 @@ class Grid(QListWidget):
             return super().mouseMoveEvent(event)
         self.pointer = event.position().toPoint()
         if self.marker.isHidden():
-            if (
-                self.pointer - self.origin
-            ).manhattanLength() < QApplication.startDragDistance():
+            if (self.pointer - self.origin).manhattanLength() < QApplication.startDragDistance():
                 return
             self.viewport().setCursor(Qt.ClosedHandCursor)
             self.scroll_timer.start()
@@ -214,9 +212,7 @@ class Desk(QWidget):
         self.undo_btn = button(bar, "Undo", self.undo)
         self.redo_btn = button(bar, "Redo", self.redo)
         self.rotate_btn = button(bar, "Rotate", lambda: self.rotate(90))
-        self.left = button(
-            bar, "Earlier", lambda: self.move_pages(min(self.rows()) - 1)
-        )
+        self.left = button(bar, "Earlier", lambda: self.move_pages(min(self.rows()) - 1))
         self.right = button(bar, "Later", lambda: self.move_pages(max(self.rows()) + 2))
         self.remove_btn = button(bar, "Remove", self.remove)
         self.more = QPushButton("More    ")
@@ -241,12 +237,8 @@ class Desk(QWidget):
         action("Duplicate selection", self.duplicate, True)
         action("Insert blank page", self.blank)
         action("Reverse selection or all pages", self.reverse)
-        action(
-            "Select odd pages", lambda: self.select_rows(range(0, len(self.pages), 2))
-        )
-        action(
-            "Select even pages", lambda: self.select_rows(range(1, len(self.pages), 2))
-        )
+        action("Select odd pages", lambda: self.select_rows(range(0, len(self.pages), 2)))
+        action("Select even pages", lambda: self.select_rows(range(1, len(self.pages), 2)))
         self.menu.addSection("Combine and split")
         action("Interleave two documents…", self.interleave)
         action("Split every N pages…", self.split_every)
@@ -296,10 +288,8 @@ class Desk(QWidget):
         tools.setSpacing(10)
         from pdfolio.convert_ui import TOOLS
 
-        for key, (label, ext, description) in TOOLS.items():
-            shortcut = button(
-                tools, label, lambda checked=False, k=key: self.convert(k)
-            )
+        for key, (label, _ext, description) in TOOLS.items():
+            shortcut = button(tools, label, lambda checked=False, k=key: self.convert(k))
             shortcut.setToolTip(description)
             shortcut.setObjectName("shortcut")
         center.addLayout(tools)
@@ -356,9 +346,7 @@ class Desk(QWidget):
 
     def scale_pages(self, value):
         self.grid.setIconSize(QSize(152, 188) * (value / 100))
-        self.grid.setGridSize(
-            QSize(round(190 * value / 100), round(206 * value / 100) + 48)
-        )
+        self.grid.setGridSize(QSize(round(190 * value / 100), round(206 * value / 100) + 48))
         for i in range(self.grid.count()):
             self.grid.item(i).setSizeHint(self.grid.gridSize() - QSize(10, 10))
 
@@ -412,9 +400,7 @@ class Desk(QWidget):
             name = path.stem
             if len(name) > 16:
                 name = name[:13] + "…"
-            item = QListWidgetItem(
-                self.icons.get(key, QIcon()), f"{i + 1}\n{name} · {n + 1}"
-            )
+            item = QListWidgetItem(self.icons.get(key, QIcon()), f"{i + 1}\n{name} · {n + 1}")
             item.setSizeHint(self.grid.gridSize() - QSize(10, 10))
             item.setToolTip(f"{path} — page {n + 1}")
             self.grid.addItem(item)
@@ -475,13 +461,7 @@ class Desk(QWidget):
 
     def dropEvent(self, event):
         if event.mimeData().hasUrls():
-            self.add(
-                [
-                    url.toLocalFile()
-                    for url in event.mimeData().urls()
-                    if url.isLocalFile()
-                ]
-            )
+            self.add([url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()])
             event.acceptProposedAction()
 
     def add(self, names):
@@ -603,9 +583,7 @@ class Desk(QWidget):
             doc.new_page(width=rect.width, height=rect.height)
         else:
             doc.new_page()
-        self.change(
-            self.pages[:pos] + [self.derived(doc, "Blank")] + self.pages[pos:], {pos}
-        )
+        self.change(self.pages[:pos] + [self.derived(doc, "Blank")] + self.pages[pos:], {pos})
 
     def reverse(self):
         rows = sorted(self.rows() or range(len(self.pages)))
@@ -631,21 +609,15 @@ class Desk(QWidget):
             False,
         )
         if ok:
-            front, back = (
-                [p for p in self.pages if p[0] == source] for source in sources
-            )
+            front, back = ([p for p in self.pages if p[0] == source] for source in sources)
             if direction.startswith("Reverse"):
                 back.reverse()
-            self.change(
-                [p for pair in itertools.zip_longest(front, back) for p in pair if p]
-            )
+            self.change([p for pair in itertools.zip_longest(front, back) for p in pair if p])
 
     def split_every(self):
         if len(self.pages) < 2:
             return
-        count, ok = QInputDialog.getInt(
-            self, "Split", "Pages per file", 1, 1, len(self.pages) - 1
-        )
+        count, ok = QInputDialog.getInt(self, "Split", "Pages per file", 1, 1, len(self.pages) - 1)
         if ok:
             self.save("split", set(range(count, len(self.pages), count)))
 
@@ -704,9 +676,7 @@ class Desk(QWidget):
                 self.docs[self.pages[i][0]][self.pages[i][1]].get_text().strip()
                 for i in self.rows()
             ):
-                QMessageBox.information(
-                    self, "OCR", "All selected pages already contain text."
-                )
+                QMessageBox.information(self, "OCR", "All selected pages already contain text.")
                 return
             self.transform("OCR", lang)
 
@@ -750,9 +720,7 @@ class Desk(QWidget):
         if mode == "split":
             groups = split_pages(self.pages, cuts or rows)
         else:
-            groups = [
-                self.pages if mode == "all" else [self.pages[i] for i in sorted(rows)]
-            ]
+            groups = [self.pages if mode == "all" else [self.pages[i] for i in sorted(rows)]]
         options = ExportPanel(self, groups)
         if adaptive:
             options.preset.setCurrentIndex(6)
@@ -785,14 +753,11 @@ class Desk(QWidget):
         if not options.exec():
             return
         if mode == "split":
-            folder = QFileDialog.getExistingDirectory(
-                self, f"Save {len(groups)} PDFs in folder"
-            )
+            folder = QFileDialog.getExistingDirectory(self, f"Save {len(groups)} PDFs in folder")
             if not folder:
                 return
             paths = [
-                Path(folder)
-                / (f"{i + 1:03} - {names[i]}.pdf" if names else f"Part-{i + 1:03}.pdf")
+                Path(folder) / (f"{i + 1:03} - {names[i]}.pdf" if names else f"Part-{i + 1:03}.pdf")
                 for i in range(len(groups))
             ]
             if any(path.exists() for path in paths):
@@ -832,14 +797,10 @@ def main():
     if sys.argv[1:] == ["--self-test"]:
         # Run without opening user files, including from the packaged executable.
         doc = pdf.open()
-        doc.new_page(width=360, height=220).insert_text(
-            (20, 80), "Testing Folio", fontsize=32
-        )
+        doc.new_page(width=360, height=220).insert_text((20, 80), "Testing Folio", fontsize=32)
         scan = studio.flatten(doc[0])
         text = studio.flatten(scan[0], lang="eng")
-        data = studio.render(
-            {"scan": text}, [("scan", 0)], studio.Options(password="test")
-        )
+        data = studio.render({"scan": text}, [("scan", 0)], studio.Options(password="test"))
         with pdf.open(stream=data) as check:
             if (
                 not check.needs_pass
@@ -868,14 +829,13 @@ def main():
         with accessibility.repaired(doc, editor.plan, "Testing Folio", "en") as tagged:
             if accessibility.inspect(tagged).tags[0].role != "H1":
                 raise RuntimeError("Accessibility tag round trip failed")
-        from pdfolio import conversion
         from io import BytesIO
         from zipfile import ZipFile
 
+        from pdfolio import conversion
+
         flow = conversion.analyse(doc[0], 1, "word")
-        table = conversion.Block(
-            "table", pdf.Rect(), rows=[["Name", "Value"], ["Test", "20"]]
-        )
+        table = conversion.Block("table", pdf.Rect(), rows=[["Name", "Value"], ["Test", "20"]])
         sheet = conversion.Page(1, [table])
         for data, entry in [
             (conversion.word([flow]), "word/document.xml"),

@@ -13,6 +13,7 @@ python app.py                      # run from source
 python -m unittest -v              # all tests (tests set QT_QPA_PLATFORM=offscreen themselves)
 python -m unittest tests.test_studio.TestName.test_method   # single test
 python app.py --self-test          # end-to-end smoke test; needs English OCR data
+ruff check . && ruff format .      # lint/format (ruff.toml); CI pins ruff 0.17.8
 python build.py                    # PyInstaller build (pyinstaller==6.17.0), output in dist/
 ./package-mac.sh                   # Apple Silicon: tests, build, self-test, DMG into release/
 ```

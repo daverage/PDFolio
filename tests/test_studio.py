@@ -45,16 +45,12 @@ class Processing(unittest.TestCase):
 
     def test_preservation(self):
         self.d.set_toc([[1, "Section", 1]])
-        self.d.xref_set_key(
-            self.d.pdf_catalog(), "StructTreeRoot", "<</Type/StructTreeRoot/K[]>>"
-        )
+        self.d.xref_set_key(self.d.pdf_catalog(), "StructTreeRoot", "<</Type/StructTreeRoot/K[]>>")
         out = self.output()
         self.assertEqual(out.metadata["title"], "Sample")
         self.assertEqual(s.language(out), "en-GB")
         self.assertEqual(out.get_toc(), [[1, "Section", 1]])
-        self.assertNotEqual(
-            out.xref_get_key(out.pdf_catalog(), "StructTreeRoot")[0], "null"
-        )
+        self.assertNotEqual(out.xref_get_key(out.pdf_catalog(), "StructTreeRoot")[0], "null")
         edited = self.output(title="Different", language="fr", numbers=True)
         self.assertEqual(s.language(edited), "fr")
         self.assertEqual(edited.metadata["title"], "Different")
@@ -68,9 +64,7 @@ class Processing(unittest.TestCase):
         self.d.update_object(action, "<</S/JavaScript/JS()>>")
         self.d.xref_set_key(self.d.pdf_catalog(), "OpenAction", f"{action} 0 R")
         self.assertIn("JavaScript", str(s.findings(self.d)))
-        out = self.output(
-            metadata=True, attachments=True, annotations=True, javascript=True
-        )
+        out = self.output(metadata=True, attachments=True, annotations=True, javascript=True)
         self.assertFalse(out.metadata["author"])
         self.assertEqual(out.embfile_count(), 0)
         self.assertFalse(list(out[0].annots()))
@@ -131,9 +125,7 @@ class Actions(unittest.TestCase):
             doc.save(str(path))
             w.add([img, path])
             self.assertEqual(len(w.pages), 3)
-            with patch.object(
-                QInputDialog, "getItem", return_value=("Reverse back pages", True)
-            ):
+            with patch.object(QInputDialog, "getItem", return_value=("Reverse back pages", True)):
                 w.interleave()
             self.assertEqual(w.pages[1], (path, 1))
             w.select_rows([0])

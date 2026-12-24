@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QPixmap, QTextDocument
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QButtonGroup,
     QCheckBox,
     QComboBox,
@@ -20,11 +21,10 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QTextBrowser,
     QVBoxLayout,
-    QAbstractItemView,
 )
 
 from pdfolio import conversion, interface, studio
-from pdfolio.panels import button, busy
+from pdfolio.panels import busy, button
 
 TOOLS = {
     "word": (
@@ -80,9 +80,7 @@ class Convert(QDialog):
         root.addLayout(options)
         self.scope = QComboBox()
         self.scope.setAccessibleName("Pages to export")
-        self.scope.addItem(
-            f"All pages ({len(desk.pages)})", list(range(len(desk.pages)))
-        )
+        self.scope.addItem(f"All pages ({len(desk.pages)})", list(range(len(desk.pages))))
         selected = desk.rows() if rows is None else rows
         if selected and len(selected) < len(desk.pages):
             label = "Selected pages" if rows is None else "Requested pages"
@@ -226,8 +224,7 @@ class Convert(QDialog):
             self.item.clear()
             for i in range(len(page.blocks)):
                 self.item.addItem(
-                    ("Table" if kind == "excel" else "Image")
-                    + f" {i + 1} of {len(page.blocks)}"
+                    ("Table" if kind == "excel" else "Image") + f" {i + 1} of {len(page.blocks)}"
                 )
             self.item.blockSignals(False)
             self.item.show()
@@ -247,9 +244,7 @@ class Convert(QDialog):
                             '<table border="1" cellpadding="4">'
                             + "".join(
                                 "<tr>"
-                                + "".join(
-                                    "<td>" + escape(cell) + "</td>" for cell in row
-                                )
+                                + "".join("<td>" + escape(cell) + "</td>" for cell in row)
                                 + "</tr>"
                                 for row in b.rows
                             )
@@ -269,9 +264,7 @@ class Convert(QDialog):
                                     Qt.SmoothTransformation,
                                 ),
                             )
-                            parts.append(
-                                f'<p><img src="{key}" alt="Inline picture"></p>'
-                            )
+                            parts.append(f'<p><img src="{key}" alt="Inline picture"></p>')
                         else:
                             parts.append("<p><i>Inline picture</i></p>")
                     else:
@@ -284,9 +277,7 @@ class Convert(QDialog):
         if self.kind == "images":
             pix = QPixmap()
             pix.loadFromData(block.image)
-            self.message.setText(
-                f"{pix.width()} × {pix.height()}   ·   {block.extension.upper()}"
-            )
+            self.message.setText(f"{pix.width()} × {pix.height()}   ·   {block.extension.upper()}")
             self.picture.setPixmap(
                 pix.scaled(490, 270, Qt.KeepAspectRatio, Qt.SmoothTransformation)
             )
@@ -311,18 +302,17 @@ class Convert(QDialog):
 
     def save(self):
         rows = self.scope.currentData()
-        if any(self.desk.pages[i][0] in self.desk.sensitive for i in rows):
-            if (
-                QMessageBox.question(
-                    self,
-                    "Protected input",
-                    "The new files will have no password. Continue?",
-                    QMessageBox.Yes | QMessageBox.No,
-                    QMessageBox.No,
-                )
-                != QMessageBox.Yes
-            ):
-                return
+        if any(self.desk.pages[i][0] in self.desk.sensitive for i in rows) and (
+            QMessageBox.question(
+                self,
+                "Protected input",
+                "The new files will have no password. Continue?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            != QMessageBox.Yes
+        ):
+            return
         pages = []
         progress = QProgressDialog("Reading pages…", "Cancel", 0, len(rows), self)
         progress.setWindowModality(Qt.WindowModal)
@@ -332,11 +322,7 @@ class Convert(QDialog):
                     progress.setValue(n)
                     if progress.wasCanceled():
                         return
-                    pages.append(
-                        self.current
-                        if i == self.page.currentData()
-                        else self.analyse(i)
-                    )
+                    pages.append(self.current if i == self.page.currentData() else self.analyse(i))
             finally:
                 progress.close()
             empty = [str(p.number) for p in pages if not p.blocks]
@@ -369,9 +355,7 @@ class Convert(QDialog):
                 )[0]
                 if not file:
                     return
-                dest = Path(
-                    file if file.lower().endswith("." + ext) else file + "." + ext
-                )
+                dest = Path(file if file.lower().endswith("." + ext) else file + "." + ext)
             else:
                 folder = QFileDialog.getExistingDirectory(
                     self, "Choose where to create the images folder"

@@ -102,16 +102,12 @@ for key, label in [
 ]:
     GROUPS["Scans and sections"][key] = label
 EXAMPLES = {
-    key: phrases.split("|")[0]
-    for group in GROUPS.values()
-    for key, phrases in group.items()
+    key: phrases.split("|")[0] for group in GROUPS.values() for key, phrases in group.items()
 }
 
 
 def normalise(text):
-    s = " ".join(text.casefold().replace("–", "-").replace("—", "-").split()).strip(
-        " .?!"
-    )
+    s = " ".join(text.casefold().replace("–", "-").replace("—", "-").split()).strip(" .?!")
     s = re.sub(
         r"^(?:(?:hey |hi )?pdfolio[,]? |please |(?:can|could|would) you |i (?:want|need) to |help me |show me |i'd like to )+",
         "",
@@ -139,7 +135,9 @@ ALIASES = {
     for alias in phrases.split("|")
 }
 SPAN = r"\d+(?:\s*(?:-|to|through)\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*(?:-|to|through)\s*\d+)?)*"
-SCOPE = rf"(?:pages?\s+{SPAN}|(?:all|selected|current|first|last|odd|even|these|this) pages?|selection)"
+SCOPE = (
+    rf"(?:pages?\s+{SPAN}|(?:all|selected|current|first|last|odd|even|these|this) pages?|selection)"
+)
 
 
 def suggestions(text):
@@ -220,16 +218,12 @@ def parse_one(s):
         if not int(m[1]):
             raise ValueError("Use a positive MB target.")
         return "compress", int(m[1])
-    if m := re.fullmatch(
-        r"split(?: (?:this )?(?:pdf|document))? every (\d+) pages?", s
-    ):
+    if m := re.fullmatch(r"split(?: (?:this )?(?:pdf|document))? every (\d+) pages?", s):
         return "every", int(m[1])
     if m := re.fullmatch(r"move page (\d+) (before|after|to) (?:page )?(\d+)", s):
         return "move", (int(m[1]), m[2], int(m[3]))
     s = re.sub(r"^(?:help me |i need you to |would you mind |could we |can we )", "", s)
-    s = re.sub(
-        r"^(?:delete|remove) all (?:of )?the blank pages$", "remove blank pages", s
-    )
+    s = re.sub(r"^(?:delete|remove) all (?:of )?the blank pages$", "remove blank pages", s)
     s = re.sub(r"\b(?:my|the|this) (pdf|document|file)\b", r"\1", s)
     if s in ALIASES:
         return ALIASES[s], "selection" if "selected pages" in s or s.endswith(
@@ -255,12 +249,8 @@ def parse_one(s):
         return ALIASES[m[2]], m[1]
     if m := re.fullmatch(r"(?:go to|show|preview|view|open) page (\d+)", s):
         return "goto", int(m[1])
-    s = re.sub(
-        r"\b(?:the|my) (?=(?:first|last|current|selected|odd|even|all) pages?\b)", "", s
-    )
-    s = re.sub(
-        r"\b(?:by )?90 degrees? (clockwise|counterclockwise|anticlockwise)$", r"\1", s
-    )
+    s = re.sub(r"\b(?:the|my) (?=(?:first|last|current|selected|odd|even|all) pages?\b)", "", s)
+    s = re.sub(r"\b(?:by )?90 degrees? (clockwise|counterclockwise|anticlockwise)$", r"\1", s)
     s = re.sub(r"\b(?:to the )?(left|right)$", r"\1", s)
     s = re.sub(r"\bps?\.?(?=\s*\d)", "pages ", s)
     if m := re.fullmatch(

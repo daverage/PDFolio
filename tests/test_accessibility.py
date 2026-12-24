@@ -2,16 +2,18 @@ import os
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from io import BytesIO
-from pathlib import Path
 import tempfile
 import unittest
+from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
+
 import pymupdf as pdf
 from pypdf import PdfReader
 from PySide6.QtWidgets import QApplication
 
-from pdfolio import accessibility as acc, studio, intelligence
+from pdfolio import accessibility as acc
+from pdfolio import intelligence, studio
 from pdfolio.desktop import Desk
 from pdfolio.panels import Health
 from pdfolio.repair_ui import RepairDialog
@@ -49,9 +51,7 @@ class Repairs(unittest.TestCase):
         self.assertTrue(root["/ViewerPreferences"]["/DisplayDocTitle"])
         tree = root["/StructTreeRoot"]
         children = tree["/K"][0].get_object()["/K"]
-        self.assertEqual(
-            [r.get_object()["/S"] for r in children], ["/H1", "/Figure", "/P"]
-        )
+        self.assertEqual([r.get_object()["/S"] for r in children], ["/H1", "/Figure", "/P"])
         self.assertEqual(children[1].get_object()["/Alt"], alt)
         self.assertEqual(tree["/ParentTree"]["/Nums"][1], children)
         marked = [
@@ -63,9 +63,7 @@ class Repairs(unittest.TestCase):
         self.assertEqual(reader.pages[0]["/StructParents"], 0)
         with pdf.open(stream=data) as copy:
             self.assertEqual(copy[0].get_text(), self.doc[0].get_text())
-            self.assertEqual(
-                copy[0].get_pixmap().digest, self.doc[0].get_pixmap().digest
-            )
+            self.assertEqual(copy[0].get_pixmap().digest, self.doc[0].get_pixmap().digest)
             again = acc.inspect(copy)
             self.assertEqual(again.tags[1].alt, alt)
             self.assertEqual(again.tags[2].label, "Spring results")
@@ -77,9 +75,7 @@ class Repairs(unittest.TestCase):
         with acc.repaired(self.doc, self.plan, "Example", "en") as tagged:
             existing = acc.inspect(tagged)
             self.assertTrue(existing.existing)
-            self.assertTrue(
-                any("without direct" in label for label, _ in studio.findings(tagged))
-            )
+            self.assertTrue(any("without direct" in label for label, _ in studio.findings(tagged)))
             existing.tags[1].role = "H2"
             existing.tags[2].alt = "Location of the survey"
             with acc.repaired(tagged, existing, "Example", "fr") as out:

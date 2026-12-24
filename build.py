@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 import docx
-
 from PyInstaller.__main__ import run
 
 from pdfolio.studio import tessdir
@@ -60,6 +59,7 @@ run([*args, "app.py"])
 if sys.platform == "darwin":
     import plistlib
     import subprocess
+
     from pdfolio import __version__
 
     bundle = Path(os.environ.get("FOLIO_DIST", "dist")) / "PDFolio.app"

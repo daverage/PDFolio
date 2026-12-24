@@ -36,9 +36,7 @@ class TestDesk(unittest.TestCase):
                 export(w.docs, groups, paths)
                 for path, name in zip(paths, expected):
                     with pdf.open(str(path)) as doc:
-                        self.assertEqual(
-                            "".join(p.get_text().strip() for p in doc), name
-                        )
+                        self.assertEqual("".join(p.get_text().strip() for p in doc), name)
 
             check([w.pages], ["BDAC"])
             check(split_pages(w.pages, {0, 1, 3}), ["B", "DA", "C"])

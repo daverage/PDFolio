@@ -1,0 +1,8 @@
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["F", "B", "E", "W", "I", "UP", "SIM"]
+# The formatter handles code width; what remains over length is user-facing text.
+# zip(strict=) would change runtime behaviour.
+ignore = ["E501", "B905"]

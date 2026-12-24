@@ -1,10 +1,10 @@
 """Reconstruct editable content from the arranged PDF pages, entirely offline."""
 
+import re
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
-import re
 from statistics import median
 
 import pymupdf as pdf
@@ -34,9 +34,7 @@ class Page:
         for b in self.blocks:
             if b.rows:
                 parts.append(
-                    "\n".join(
-                        "\t".join(c.replace("\n", " ") for c in row) for row in b.rows
-                    )
+                    "\n".join("\t".join(c.replace("\n", " ") for c in row) for row in b.rows)
                 )
             elif b.text:
                 parts.append(b.text)
@@ -44,9 +42,7 @@ class Page:
 
 
 def clean(text):
-    return re.sub(
-        r"[\x00-\x08\x0b-\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", "", text or ""
-    ).strip()
+    return re.sub(r"[\x00-\x08\x0b-\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", "", text or "").strip()
 
 
 def _picture(block):
@@ -65,9 +61,7 @@ def _picture(block):
         if pix.alpha:
             pix = pdf.Pixmap(pix, 0)
         pix = pdf.Pixmap(pix, pdf.Pixmap(block["mask"]))
-    return Block(
-        "image", pdf.Rect(block["bbox"]), image=pix.tobytes("png"), extension="png"
-    )
+    return Block("image", pdf.Rect(block["bbox"]), image=pix.tobytes("png"), extension="png")
 
 
 def _lines(blocks):
@@ -94,9 +88,7 @@ def _aligned(lines, loose):
     """Group repeated column positions. A wide word space alone isn't a column."""
     baselines = []
     for line in sorted(lines, key=lambda b: b.box.y1):
-        if not baselines or line.box.y1 - baselines[-1][0].box.y1 > max(
-            3, line.size * 0.35
-        ):
+        if not baselines or line.box.y1 - baselines[-1][0].box.y1 > max(3, line.size * 0.35):
             baselines.append([])
         baselines[-1].append(line)
 
@@ -116,9 +108,7 @@ def _aligned(lines, loose):
     group = []
     for cells in baselines + [[]]:
         cells.sort(key=lambda b: b.box.x0)
-        if not all(
-            b.box.x0 - a.box.x1 > max(6, a.size * 0.7) for a, b in zip(cells, cells[1:])
-        ):
+        if not all(b.box.x0 - a.box.x1 > max(6, a.size * 0.7) for a, b in zip(cells, cells[1:])):
             cells = []
         if group and not compatible(group[-1], cells):
             if len(group) >= (2 if loose else 3):
@@ -226,6 +216,7 @@ def _scan(page):
     """Keep thin grid rules out of OCR, then restore them for table detection."""
     import cv2 as cv
     import numpy as np
+
     from pdfolio import vision
 
     rgb = vision.pixels(page, dpi=200)
@@ -240,9 +231,7 @@ def _scan(page):
         segments = cv.morphologyEx(
             ink, cv.MORPH_OPEN, cv.getStructuringElement(cv.MORPH_RECT, kernel)
         )
-        for contour in cv.findContours(
-            segments, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE
-        )[0]:
+        for contour in cv.findContours(segments, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)[0]:
             x, y, dx, dy = cv.boundingRect(contour)
             if min(dx, dy) > 6:
                 continue
@@ -257,9 +246,7 @@ def _scan(page):
         rgb[cv.dilate(mask, np.ones((3, 3), np.uint8)) > 0] = 255
     pix = pdf.Pixmap(pdf.csRGB, w, h, rgb.tobytes(), False)
     pix.set_dpi(200, 200)
-    scan = pdf.open(
-        stream=pix.pdfocr_tobytes(language="eng", tessdata=str(studio.tessdir()))
-    )
+    scan = pdf.open(stream=pix.pdfocr_tobytes(language="eng", tessdata=str(studio.tessdir())))
     if len(rules) >= 4:
         scanned = scan[0]
         shape = scanned.new_shape()
@@ -270,15 +257,11 @@ def _scan(page):
     return scan
 
 
-def analyse(
-    page, number, kind, *, pictures=False, mode="auto", ocr=False, source_lines=False
-):
+def analyse(page, number, kind, *, pictures=False, mode="auto", ocr=False, source_lines=False):
     """Return detached content so no page or temporary OCR document must stay open."""
     if kind != "images" and ocr and not page.get_text().strip():
         with _scan(page) as scan:
-            result = analyse(
-                scan[0], number, kind, mode=mode, source_lines=source_lines
-            )
+            result = analyse(scan[0], number, kind, mode=mode, source_lines=source_lines)
             result.ocr = True
             return result
     if kind == "text" and source_lines:
@@ -353,10 +336,7 @@ def excel(pages, numbers=True):
 
     buf = BytesIO()
     tables = [
-        (page.number, i, b.rows)
-        for page in pages
-        for i, b in enumerate(page.blocks, 1)
-        if b.rows
+        (page.number, i, b.rows) for page in pages for i, b in enumerate(page.blocks, 1) if b.rows
     ]
     if not tables:
         raise ValueError("No tables found. Try aligned columns or run OCR first.")
@@ -379,13 +359,9 @@ def excel(pages, numbers=True):
                 for c, value in enumerate(row):
                     widths[c] = min(65, max(widths[c], len(value) + 3))
                     if numbers and _numeric(value):
-                        code = sheet.write_number(
-                            r, c, float(value), header if not r else None
-                        )
+                        code = sheet.write_number(r, c, float(value), header if not r else None)
                     else:
-                        code = sheet.write_string(
-                            r, c, value, header if not r else None
-                        )
+                        code = sheet.write_string(r, c, value, header if not r else None)
                     if code:
                         raise ValueError(
                             f"Excel cannot store the cell on page {page}, row {r + 1}, column {c + 1}."

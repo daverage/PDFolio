@@ -5,7 +5,7 @@ from html import escape
 from pathlib import Path
 
 import pymupdf as pdf
-from PySide6.QtCore import QLocale, Qt, QRectF
+from PySide6.QtCore import QLocale, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -23,8 +23,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pdfolio import accessibility as acc, studio
-from pdfolio.panels import button, busy, preview
+from pdfolio import accessibility as acc
+from pdfolio import studio
+from pdfolio.panels import busy, button, preview
 
 
 class RepairDialog(QDialog):
@@ -32,9 +33,7 @@ class RepairDialog(QDialog):
         super().__init__(health)
         self.doc = health.doc
         self.plan = (
-            deepcopy(health.tag_plan)
-            if health.tag_plan
-            else busy(lambda: acc.inspect(self.doc))
+            deepcopy(health.tag_plan) if health.tag_plan else busy(lambda: acc.inspect(self.doc))
         )
         self.saved = None
         self.setWindowTitle("PDFolio · Fix accessibility")
@@ -68,9 +67,7 @@ class RepairDialog(QDialog):
             k in health.desk.sensitive for k, _ in health.desk.pages
         )
         if self.protected:
-            self.password.setPlaceholderText(
-                "Required · new copy allows printing and editing"
-            )
+            self.password.setPlaceholderText("Required · new copy allows printing and editing")
             fields.addRow("New copy &password", self.password)
         root.addLayout(fields)
 
@@ -147,11 +144,7 @@ class RepairDialog(QDialog):
     def suggest(self):
         if not self.title.text().strip():
             first = next(
-                (
-                    line.strip()
-                    for line in self.doc[0].get_text().splitlines()
-                    if line.strip()
-                ),
+                (line.strip() for line in self.doc[0].get_text().splitlines() if line.strip()),
                 "",
             )
             self.title.setText(first[:120])
@@ -167,7 +160,7 @@ class RepairDialog(QDialog):
 
     def refresh(self, index=0):
         self.items.clear()
-        for i, t in enumerate(self.plan.tags):
+        for i in range(len(self.plan.tags)):
             self.items.addItem("")
             self.update_item(i)
         self.items.setCurrentRow(index)
@@ -228,9 +221,7 @@ class RepairDialog(QDialog):
         self.alt.blockSignals(False)
         self.alt.setVisible(t.role == "Figure")
         self.up.setEnabled(i > 0 and self.plan.tags[i - 1].page == t.page)
-        self.down.setEnabled(
-            i + 1 < len(self.plan.tags) and self.plan.tags[i + 1].page == t.page
-        )
+        self.down.setEnabled(i + 1 < len(self.plan.tags) and self.plan.tags[i + 1].page == t.page)
         self.image.setAccessibleName(t.label)
         if t.page is None:
             self.image.setText("No linked page for this tag")
@@ -238,9 +229,7 @@ class RepairDialog(QDialog):
         pix = preview(self.doc, t.page, 300, 212)
         if t.box:
             page = self.doc[t.page]
-            rect = pdf.Rect(t.box) * page.rect.torect(
-                pdf.Rect(0, 0, pix.width(), pix.height())
-            )
+            rect = pdf.Rect(t.box) * page.rect.torect(pdf.Rect(0, 0, pix.width(), pix.height()))
             painter = QPainter(pix)
             painter.setPen(QPen(QColor("#0078ce"), 2))
             painter.setBrush(QColor(0, 146, 255, 48))
@@ -282,8 +271,10 @@ class RepairDialog(QDialog):
             )
             return
         structure = self.structure.isChecked()
-        if structure and self.count_missing():
-            if (
+        if (
+            structure
+            and self.count_missing()
+            and (
                 QMessageBox.question(
                     self,
                     "Missing descriptions",
@@ -292,12 +283,13 @@ class RepairDialog(QDialog):
                     QMessageBox.No,
                 )
                 != QMessageBox.Yes
-            ):
-                self.missing()
-                return
-        name = QFileDialog.getSaveFileName(
-            self, "Save a new PDF", "Accessible.pdf", "PDF (*.pdf)"
-        )[0]
+            )
+        ):
+            self.missing()
+            return
+        name = QFileDialog.getSaveFileName(self, "Save a new PDF", "Accessible.pdf", "PDF (*.pdf)")[
+            0
+        ]
         if not name:
             return
         path = Path(name)

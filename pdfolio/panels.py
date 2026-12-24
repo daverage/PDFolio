@@ -37,9 +37,7 @@ def preview(doc, number, width, height):
     scale = min(width / page.rect.width, height / page.rect.height)
     pix = page.get_pixmap(matrix=pdf.Matrix(scale, scale), alpha=False)
     return QPixmap.fromImage(
-        QImage(
-            pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888
-        ).copy()
+        QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888).copy()
     )
 
 
@@ -145,9 +143,7 @@ class ExportPanel(QDialog):
         quality.addRow("Size limit", self.limit)
         self.preset.currentIndexChanged.connect(self.update_fields)
         self.update_fields()
-        quality.addRow(
-            QLabel("Compression can soften images. Fit tries down to 72 dpi.")
-        )
+        quality.addRow(QLabel("Compression can soften images. Fit tries down to 72 dpi."))
         self.numbers = QCheckBox("Number pages at the bottom of each PDF")
         quality.addRow(self.numbers)
         form = tab("Document")
@@ -170,9 +166,7 @@ class ExportPanel(QDialog):
             self.clean.append(box)
         self.clean[0].toggled.connect(self.title.setDisabled)
         form.addRow(
-            QLabel(
-                "Cleanup is not redaction. Inspect forms and visible content separately."
-            )
+            QLabel("Cleanup is not redaction. Inspect forms and visible content separately.")
         )
         security = tab("Password")
         self.password = QLineEdit()
@@ -203,9 +197,7 @@ class ExportPanel(QDialog):
                 "Reassembly uses the first source’s document info. Tags, attachments, forms and links may be lost."
             )
         if any(k in desk.sensitive for g in groups for k in {p[0] for p in g}):
-            warnings.append(
-                "Protected input. Set a new password to protect your export."
-            )
+            warnings.append("Protected input. Set a new password to protect your export.")
             tabs.setCurrentIndex(2)
         note = QLabel(" ".join(warnings))
         note.setWordWrap(True)
@@ -266,9 +258,7 @@ class ExportPanel(QDialog):
             opt = self.options()
             group = self.groups[0]
             if len(self.groups) > 1:
-                i, ok = QInputDialog.getInt(
-                    self, "Preview", "Part", 1, 1, len(self.groups)
-                )
+                i, ok = QInputDialog.getInt(self, "Preview", "Part", 1, 1, len(self.groups))
                 if not ok:
                     return
                 group = self.groups[i - 1]
@@ -281,9 +271,7 @@ class ExportPanel(QDialog):
                 layout = QVBoxLayout(dlg)
                 row = QHBoxLayout()
                 layout.addLayout(row)
-                baseline = len(
-                    busy(lambda: studio.render(self.desk.docs, group, studio.Options()))
-                )
+                baseline = len(busy(lambda: studio.render(self.desk.docs, group, studio.Options())))
                 row.addWidget(
                     QLabel(
                         f"{len(data):,} bytes   ·   {1 - len(data) / baseline:.1%} saved vs original quality   ·   Page"
@@ -342,11 +330,7 @@ class Canvas(QLabel):
 
     def mouseReleaseEvent(self, e):
         if self.start is not None:
-            rect = (
-                QRect(self.start, e.position().toPoint())
-                .normalized()
-                .intersected(self.rect())
-            )
+            rect = QRect(self.start, e.position().toPoint()).normalized().intersected(self.rect())
             if rect.width() > 2 and rect.height() > 2:
                 self.boxes.append(rect)
             self.start = None
@@ -358,9 +342,7 @@ class Canvas(QLabel):
         for box in self.boxes:
             painter.fillRect(box, Qt.black)
         if self.start is not None:
-            painter.fillRect(
-                QRect(self.start, self.current).normalized(), QColor(0, 0, 0, 160)
-            )
+            painter.fillRect(QRect(self.start, self.current).normalized(), QColor(0, 0, 0, 160))
         painter.end()
 
 
@@ -615,9 +597,7 @@ class Health(QDialog):
         self.page.valueChanged.connect(self.show_page)
         self.review_btn = button(details, "Select affected pages", self.review)
         self.ocr_btn = button(details, "Run OCR on affected scans…", self.ocr)
-        self.ocr_btn.setVisible(
-            any(label.startswith("No extractable") for label, _ in self.issues)
-        )
+        self.ocr_btn.setVisible(any(label.startswith("No extractable") for label, _ in self.issues))
         self.validation = ""
         self.extra = QPlainTextEdit()
         self.extra.setReadOnly(True)
@@ -706,9 +686,7 @@ class Health(QDialog):
             else "No findings in this category. Check reading order and image descriptions manually."
         )
         self.location.setText(
-            "Pages "
-            + ", ".join(str(n + 1) for n in rows[:12])
-            + ("…" if len(rows) > 12 else "")
+            "Pages " + ", ".join(str(n + 1) for n in rows[:12]) + ("…" if len(rows) > 12 else "")
             if rows
             else ""
         )
@@ -775,9 +753,7 @@ class Health(QDialog):
             QMessageBox.warning(self, "Validation failed", str(error))
 
     def report(self):
-        path = QFileDialog.getSaveFileName(
-            self, "Save report", "Health.txt", "Text (*.txt)"
-        )[0]
+        path = QFileDialog.getSaveFileName(self, "Save report", "Health.txt", "Text (*.txt)")[0]
         if not path:
             return
         try:
@@ -790,11 +766,7 @@ class Health(QDialog):
                         self.note.text(),
                         *(
                             f"{health_group(label)} · {label}  "
-                            + (
-                                ", ".join(str(n + 1) for n in rows)
-                                if rows
-                                else "Document"
-                            )
+                            + (", ".join(str(n + 1) for n in rows) if rows else "Document")
                             + "\n"
                             + health_advice(label)
                             for label, rows in self.issues
@@ -842,9 +814,7 @@ def sign_pdf(desk):
     if not target:
         return
     if Path(target).exists():
-        QMessageBox.warning(
-            desk, "File exists", "Choose a new name for the signed copy."
-        )
+        QMessageBox.warning(desk, "File exists", "Choose a new name for the signed copy.")
         return
     password, ok = QInputDialog.getText(
         desk,

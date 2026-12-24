@@ -142,15 +142,11 @@ def prepare(doc, opt):
                     pdf.Point(page.rect.width / 2 - 5, page.rect.height - 15)
                     * page.derotation_matrix
                 )
-                page.insert_text(
-                    point, str(page.number + 1), fontsize=10, rotate=page.rotation
-                )
+                page.insert_text(point, str(page.number + 1), fontsize=10, rotate=page.rotation)
 
 
 def encode(doc, opt):
-    kwargs = dict(
-        garbage=4, deflate=True, use_objstms=1, encryption=pdf.PDF_ENCRYPT_NONE
-    )
+    kwargs = dict(garbage=4, deflate=True, use_objstms=1, encryption=pdf.PDF_ENCRYPT_NONE)
     if opt.password:
         if len(opt.password.encode()) > 40:
             raise ValueError("Choose a password of at most 40 UTF-8 bytes.")
@@ -218,14 +214,10 @@ def tessdir():
         "/usr/local/share/tessdata",
         "/usr/share/tesseract-ocr/5/tessdata",
         "/usr/share/tessdata",
-        Path(os.getenv("ProgramFiles", "C:/Program Files")) / "Tesseract-OCR/tessdata",
+        Path(os.getenv("PROGRAMFILES", "C:/Program Files")) / "Tesseract-OCR/tessdata",
     ]
     return next(
-        (
-            Path(p)
-            for p in paths
-            if p and Path(p).is_dir() and list(Path(p).glob("*.traineddata"))
-        ),
+        (Path(p) for p in paths if p and Path(p).is_dir() and list(Path(p).glob("*.traineddata"))),
         None,
     )
 
@@ -238,15 +230,12 @@ def flatten(page, boxes=(), lang=None):
     pix = page.get_pixmap(dpi=200, alpha=False)
     for box in boxes:
         rect = (
-            pdf.Rect(box)
-            * pdf.Matrix(pix.width / page.rect.width, pix.height / page.rect.height)
+            pdf.Rect(box) * pdf.Matrix(pix.width / page.rect.width, pix.height / page.rect.height)
         ).irect
         if rect.is_empty or not pix.set_rect(rect, (0, 0, 0)):
             raise ValueError("Invalid redaction area.")
     if lang:
-        return pdf.open(
-            stream=pix.pdfocr_tobytes(language=lang, tessdata=str(tessdir()))
-        )
+        return pdf.open(stream=pix.pdfocr_tobytes(language=lang, tessdata=str(tessdir())))
     out = pdf.open()
     out.new_page(width=page.rect.width, height=page.rect.height).insert_image(
         page.rect, stream=pix.tobytes("png")
@@ -266,11 +255,7 @@ def findings(doc, progress=None):
         add("Missing document language")
     if doc.xref_get_key(doc.pdf_catalog(), "StructTreeRoot")[0] == "null":
         add("No document tag tree")
-    if (
-        doc.metadata.get("author")
-        or doc.metadata.get("creator")
-        or doc.get_xml_metadata()
-    ):
+    if doc.metadata.get("author") or doc.metadata.get("creator") or doc.get_xml_metadata():
         add("Author, creator or XMP metadata present")
     if doc.embfile_count():
         add(f"{doc.embfile_count()} embedded files")
@@ -308,9 +293,7 @@ def findings(doc, progress=None):
     for i, page in enumerate(doc):
         if progress:
             progress(i)
-        pix = page.get_pixmap(
-            matrix=pdf.Matrix(420 / max(page.rect), 420 / max(page.rect))
-        )
+        pix = page.get_pixmap(matrix=pdf.Matrix(420 / max(page.rect), 420 / max(page.rect)))
         samples = pix.samples
         if min(samples) > 245:
             groups["Possibly blank"].append(i)

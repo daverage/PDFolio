@@ -13,7 +13,43 @@ from pdfolio import vision
 from pdfolio.commands import command as command
 
 STOP = set(
-    "and the this that with are from have into has your you can which for will not but was its they page more than their these about our all also may only were would been".split()
+    [
+        "and",
+        "the",
+        "this",
+        "that",
+        "with",
+        "are",
+        "from",
+        "have",
+        "into",
+        "has",
+        "your",
+        "you",
+        "can",
+        "which",
+        "for",
+        "will",
+        "not",
+        "but",
+        "was",
+        "its",
+        "they",
+        "page",
+        "more",
+        "than",
+        "their",
+        "these",
+        "about",
+        "our",
+        "all",
+        "also",
+        "may",
+        "only",
+        "were",
+        "would",
+        "been",
+    ]
 )
 CATEGORIES = {
     "Invoice": "invoice subtotal vat overdue payable remittance",
@@ -40,8 +76,7 @@ def tokens(text):
 def classify(text):
     counts = Counter(tokens(text))
     scores = {
-        key: sum(min(3, counts[w]) for w in words.split())
-        for key, words in CATEGORIES.items()
+        key: sum(min(3, counts[w]) for w in words.split()) for key, words in CATEGORIES.items()
     }
     return max(scores, key=scores.get) if max(scores.values()) else "Document"
 
@@ -99,8 +134,7 @@ def privacy(doc):
     if doc.version_count > 1:
         flags.append("Earlier revisions present")
     if doc.get_xml_metadata() or any(
-        doc.metadata.get(k)
-        for k in ["author", "producer", "creator", "subject", "keywords"]
+        doc.metadata.get(k) for k in ["author", "producer", "creator", "subject", "keywords"]
     ):
         flags.append("Document metadata present")
     if doc.embfile_count():
@@ -130,9 +164,7 @@ def pale_text(span):
 
 
 def layout(page):
-    blocks = page.get_text(
-        "dict", flags=pdf.TEXTFLAGS_DICT & ~pdf.TEXT_PRESERVE_IMAGES
-    )["blocks"]
+    blocks = page.get_text("dict", flags=pdf.TEXTFLAGS_DICT & ~pdf.TEXT_PRESERVE_IMAGES)["blocks"]
     lines = [line for b in blocks for line in b.get("lines", []) if line["spans"]]
     sizes = [
         round(s["size"])
@@ -144,9 +176,7 @@ def layout(page):
     items = []
     previous = 0
     for b in blocks:
-        text = " ".join(
-            "".join(s["text"] for s in line["spans"]) for line in b["lines"]
-        ).strip()
+        text = " ".join("".join(s["text"] for s in line["spans"]) for line in b["lines"]).strip()
         if not text:
             continue
         spans = [s for line in b["lines"] for s in line["spans"]]
@@ -154,13 +184,9 @@ def layout(page):
         issues = []
         level = 0
         if len(text) < 125 and (
-            size >= body * 1.18
-            or size >= 17
-            or (size >= body and spans[0]["flags"] & 16)
+            size >= body * 1.18 or size >= 17 or (size >= body and spans[0]["flags"] & 16)
         ):
-            level = (
-                1 if size >= max(body * 1.6, 18) else 2 if size >= body * 1.25 else 3
-            )
+            level = 1 if size >= max(body * 1.6, 18) else 2 if size >= body * 1.25 else 3
             if previous and level > previous + 1:
                 issues.append("Check heading level jump")
             previous = level
@@ -268,23 +294,16 @@ def analyse(doc, tick=lambda i: None):
         for old, oldcode, thumb in prior:
             if (oldcode ^ code).bit_count() > 18:
                 continue
-            if np.array_equal(thumb, small) or (
-                not blank and vision.close_match(thumb, small)
-            ):
+            if np.array_equal(thumb, small) or (not blank and vision.close_match(thumb, small)):
                 issues.append(f"Visual match with page {old + 1}")
                 break
         prior.append((n, code, small))
         for b in blocks:
-            if (
-                b["box"][1] < 0.1 * page.rect.height
-                or b["box"][3] > 0.9 * page.rect.height
-            ):
+            if b["box"][1] < 0.1 * page.rect.height or b["box"][3] > 0.9 * page.rect.height:
                 line = re.sub(r"\d+", "#", b["text"][:100])
                 if line != "Image":
                     edge[line].add(n)
-        title = next(
-            (b["text"] for b in blocks if b["level"]), text.split("\n")[0][:75]
-        )
+        title = next((b["text"] for b in blocks if b["level"]), text.split("\n")[0][:75])
         pages.append(
             dict(
                 text=text,
@@ -345,7 +364,7 @@ def verify(doc, term):
     # A visible page can hide the original image underneath a black overlay.
     seen = set()
     for page in doc:
-        for ref, mask, w, h, *_ in page.get_images(full=True):
+        for ref, _mask, w, h, *_ in page.get_images(full=True):
             if not ref or ref in seen:
                 continue
             seen.add(ref)
@@ -363,9 +382,7 @@ def verify(doc, term):
                 if pix.colorspace and pix.colorspace.n != 3:
                     pix = pdf.Pixmap(pdf.csRGB, pix)
                 with pdf.open(
-                    stream=pix.pdfocr_tobytes(
-                        language="eng", tessdata=str(studio.tessdir())
-                    )
+                    stream=pix.pdfocr_tobytes(language="eng", tessdata=str(studio.tessdir()))
                 ) as image:
                     if contains(image[0].get_text()):
                         results.append(f"Match in embedded image {ref}")

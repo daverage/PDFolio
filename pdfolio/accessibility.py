@@ -1,16 +1,16 @@
 """Reviewable PDF structure repairs. Never set a PDF/UA conformance identifier."""
 
-from dataclasses import dataclass, field
 import re
+from dataclasses import dataclass, field
 from xml.etree import ElementTree as ET
 
 import pymupdf as pdf
 from pypdf.generic import (
     ContentStream,
     DecodedStreamObject,
+    DictionaryObject,
     NameObject,
     NumberObject,
-    DictionaryObject,
 )
 
 from pdfolio import studio
@@ -135,19 +135,12 @@ def _marked_content(page, decorative):
 
 
 def _page_tags(page, marked_ops=None):
-    if (
-        page.get_xobjects()
-        or page.get_links()
-        or list(page.widgets())
-        or list(page.annots())
-    ):
+    if page.get_xobjects() or page.get_links() or list(page.widgets()) or list(page.annots()):
         raise ValueError("forms, links or annotations")
     spans = []
     start = None
     shown = False
-    for i, (args, op) in enumerate(
-        operations(page) if marked_ops is None else marked_ops
-    ):
+    for i, (_args, op) in enumerate(operations(page) if marked_ops is None else marked_ops):
         if op == b"INLINE IMAGE" or (
             marked_ops is None and op in (b"BMC", b"BDC", b"EMC", b"DP", b"MP")
         ):
@@ -191,9 +184,7 @@ def _page_tags(page, marked_ops=None):
         else:
             span = next(texts)
             box = span["bbox"]
-            label = "".join(
-                chr(c[0]) for c in span["chars"] if 0 <= c[0] <= 0x10FFFF
-            ).strip()
+            label = "".join(chr(c[0]) for c in span["chars"] if 0 <= c[0] <= 0x10FFFF).strip()
             size = span["size"]
             suggested = (
                 ("H1" if size >= 22 else "H2" if size >= 16 else "P")
@@ -342,9 +333,7 @@ def _title(doc, title):
         xml = doc.get_xml_metadata()
         if xml:
             if "<!DOCTYPE" in xml.upper():
-                raise ValueError(
-                    "Unsupported XMP metadata. Edit the title in the source document."
-                )
+                raise ValueError("Unsupported XMP metadata. Edit the title in the source document.")
             root = ET.fromstring(xml)
             dc = "{http://purl.org/dc/elements/1.1/}title"
             rdf = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
@@ -360,9 +349,7 @@ def _title(doc, title):
                 if alt is None:
                     node.text = None
                     alt = ET.SubElement(node, rdf + "Alt")
-                default = next(
-                    (item for item in alt if item.get(lang) == "x-default"), None
-                )
+                default = next((item for item in alt if item.get(lang) == "x-default"), None)
                 if default is None:
                     default = ET.Element(rdf + "li", {lang: "x-default"})
                     alt.insert(0, default)
@@ -401,9 +388,7 @@ def repaired(source, plan, title, language, structure=True):
                         out.xref_set_key(
                             tag.ref,
                             "Alt",
-                            pdf.get_pdf_str(tag.alt.strip())
-                            if tag.alt.strip()
-                            else "null",
+                            pdf.get_pdf_str(tag.alt.strip()) if tag.alt.strip() else "null",
                         )
                     elif tag.role != tag.original:
                         out.xref_set_key(tag.ref, "S", "/" + tag.role)
@@ -417,8 +402,7 @@ def repaired(source, plan, title, language, structure=True):
             matrix = pdf.Matrix(scale, scale)
             if (
                 a.get_text() != b.get_text()
-                or a.get_pixmap(matrix=matrix).digest
-                != b.get_pixmap(matrix=matrix).digest
+                or a.get_pixmap(matrix=matrix).digest != b.get_pixmap(matrix=matrix).digest
             ):
                 result.close()
                 raise ValueError(

@@ -50,9 +50,7 @@ def apply(doc, n, op):
             raise ValueError("Unknown edit")
     out.set_metadata(doc.metadata)
     if studio.language(doc):
-        out.xref_set_key(
-            out.pdf_catalog(), "Lang", pdf.get_pdf_str(studio.language(doc))
-        )
+        out.xref_set_key(out.pdf_catalog(), "Lang", pdf.get_pdf_str(studio.language(doc)))
     if kind != "Bookmark":
         titles = [[1, title, 1] for _, title, num in doc.get_toc() if num == n + 1]
         if titles:

@@ -93,9 +93,7 @@ class LocalEngine(unittest.TestCase):
         doc.new_page().insert_text((35, 40), text)
         hits = intel.secret_hits(doc[0], doc[0].get_text())
         self.assertEqual(set(intel.PATTERNS), {label for label, _ in hits})
-        self.assertTrue(
-            any("Match" in hint for hint in intel.verify(doc, "user@example.org"))
-        )
+        self.assertTrue(any("Match" in hint for hint in intel.verify(doc, "user@example.org")))
         redacted = recipes.apply(doc, 0, ("Redacted", [hits[0][1]]))
         self.assertFalse(
             any("Match" in hint for hint in intel.verify(redacted, "user@example.org"))
@@ -163,9 +161,7 @@ class LocalEngine(unittest.TestCase):
             (a.shape[1], a.shape[0]),
             borderValue=(255, 255, 255),
         )
-        self.assertTrue(
-            vision.close_match(vision.fingerprint(a)[1], vision.fingerprint(b)[1])
-        )
+        self.assertTrue(vision.close_match(vision.fingerprint(a)[1], vision.fingerprint(b)[1]))
 
     @unittest.skipUnless(
         studio.tessdir() and (studio.tessdir() / "eng.traineddata").exists(),
@@ -173,11 +169,7 @@ class LocalEngine(unittest.TestCase):
     )
     def test_orientation(self):
         doc = sample()
-        doc[0].insert_text(
-            (12, 118), "This is the first page of the report for the new year."
-        )
-        doc[0].insert_text(
-            (12, 147), "The invoice for this month and the next month is due."
-        )
+        doc[0].insert_text((12, 118), "This is the first page of the report for the new year.")
+        doc[0].insert_text((12, 147), "The invoice for this month and the next month is due.")
         rgb = vision.pixels(doc[0], 1000)
         self.assertEqual(vision.orientation(np.rot90(rgb, 2)), 180)
