@@ -23,16 +23,19 @@ Choose a build from the [latest release](https://github.com/daverage/PDFolio/rel
 
 The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check the download against **SHA256SUMS.txt** on the release page using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
 
-**On main** · [Expanded Assist](docs/GUIDE.md#offline-assist) and [Fix accessibility](docs/GUIDE.md#fix-accessibility) are available from source. Review suggested properties and headings, edit image descriptions and reading order on supported PDFs, then recheck a saved copy. For the published app use the [0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
+**New on main** · [Convert and extract](docs/GUIDE.md#convert-and-extract) turns PDFs into editable Word paragraphs and Excel tables, exports plain text and saves embedded pictures. Everything runs locally for free. No Microsoft Office installation is required. See the [conversion design and tests](docs/CONVERSION.md).
+
+[Expanded Assist](docs/GUIDE.md#offline-assist) and [Fix accessibility](docs/GUIDE.md#fix-accessibility) are available from source. Review suggested properties and headings, edit image descriptions and reading order on supported PDFs, then recheck a saved copy. For the published app use the [0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
 
 ## First document
 
 1. **Add files** or drop PDFs, JPEGs and PNGs into the window. Drag a page to the green line to move it. Adjust **Size** to fit more pages and double-click to preview.
-2. **Select pages** with Shift for a range or Command/Ctrl for individual pages. Choose **Extract** to save only the selection. **Split before** starts a new file at each selected page after page one. Selecting pages 3 and 6 produces pages 1–2, 3–5 and 6 onwards.
+2. **Select pages** with Shift for a range or Command/Ctrl for individual pages. Choose **Extract pages** to save only the selection. **Split before** starts a new file at each selected page after page one. Selecting pages 3 and 6 produces pages 1–2, 3–5 and 6 onwards.
 3. **Export PDF** saves the whole arrangement. Preview the quality and size, choose metadata and privacy settings, and optionally set a new opening password.
 
 | Where to look | What you can do |
 | --- | --- |
+| **Convert & extract** | Preview editable DOCX, XLSX, plain text or embedded pictures for all or selected pages. |
 | **More** | Save a project, edit page steps, crop, restore scans, run OCR, interleave stacks, redact or split by bookmark. |
 | **Assist** | Review possible duplicates and blank pages, compare PDFs, inspect reading order, find sensitive text and suggest sections. Try “remove blank pages and compress below 5 MB”. |
 | **Document health** | Inspect tags, language, titles and document structure. Export a report or run an optional PDF/UA check. |
@@ -84,6 +87,9 @@ PDFolio by [Andrzej Marczewski](https://github.com/daverage) is released under t
 | [Qt for Python / PySide6](https://code.qt.io/cgit/pyside/pyside-setup.git/) | Desktop interface, Qt and Shiboken | [Qt open-source licensing](https://www.qt.io/licensing/open-source-lgpl-obligations) |
 | [PyMuPDF](https://github.com/pymupdf/PyMuPDF) and [MuPDF](https://mupdf.com/) by Artifex | PDF rendering, editing and encryption | [AGPL v3](LICENSE) |
 | [pypdf](https://github.com/py-pdf/pypdf) | PDF content stream parsing and tagging | [BSD 3-Clause](licenses/LICENSE-pypdf.txt) |
+| [python-docx](https://github.com/python-openxml/python-docx) | Editable Word documents | [MIT](licenses/LICENSE-python-docx.txt) |
+| [XlsxWriter](https://github.com/jmcnamara/XlsxWriter) | Excel workbooks | [BSD 2-Clause](licenses/LICENSE-XlsxWriter.txt) |
+| [lxml](https://lxml.de/) and [typing extensions](https://github.com/python/typing_extensions) | Word document dependencies | [lxml notices](licenses/LICENSE-lxml.txt), [PSF licence](licenses/LICENSE-typing-extensions.txt) |
 | [NumPy](https://numpy.org/) | Numerical operations | [BSD and bundled notices](licenses/LICENSE-numpy.txt) |
 | [OpenCV](https://opencv.org/) and [OpenCV Python](https://github.com/opencv/opencv-python) | Scan processing and image comparisons | Apache 2.0, [MIT wrapper](licenses/LICENSE-opencv.txt), [third-party notices](licenses/LICENSE-opencv-third-party.txt) |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) and [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | OCR and English model | [Apache 2.0](licenses/LICENSE-tesseract.txt) |

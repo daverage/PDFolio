@@ -1,10 +1,10 @@
 # PDFolio user guide
 
-[Downloads and installation](../README.md#download) · [Arrange pages](#arrange) · [Scan tools](#scans-and-reversible-edits) · [Document Health](#document-health) · [Export](#export)
+[Downloads and installation](../README.md#download) · [Convert and extract](#convert-and-extract) · [Arrange pages](#arrange) · [Scan tools](#scans-and-reversible-edits) · [Document Health](#document-health) · [Export](#export)
 
 ## Offline Assist
 
-**Development version on main.** The expanded command catalogue, health report and accessibility editor described here are newer than [the 0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
+**Development version on main.** The conversion tools, expanded command catalogue, health report and accessibility editor described here are newer than [the 0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
 
 Type a request and press Return, or choose **Browse tools** to search by topic. You can edit the example before running it. The local parser recognises specific actions and variants in English. It suggests tools for unfamiliar requests. It does not send prompts or documents to a language model.
 
@@ -16,6 +16,10 @@ Type a request and press Return, or choose **Browse tools** to search by topic. 
 | Find personal information | Opens Privacy. Review and check the matches you want to redact. |
 | Rotate pages 2–4 left and remove page 6 | Previews the edits using the original page numbers. Apply them together or cancel. |
 | Move page 5 before page 2 | Previews a move to the specified gap. |
+| Convert this PDF to Word | Opens a preview of editable paragraphs and tables. |
+| Convert selected pages to Excel | Shows the detected tables on those pages. |
+| Extract text from page 2 | Opens a plain-text preview for that page. |
+| Extract images | Reviews the pictures before writing them to a folder. |
 | Extract pages 1, 3 and 5 | Opens export options for those pages. |
 | Split every 3 pages | Opens export options for consecutive parts. |
 | Remove metadata and compress below 5 MB | Preselects cleanup and a size target. Check settings before saving. |
@@ -32,6 +36,23 @@ Open files, then choose **Assist**. Analysis runs in a cancellable local process
 - **Sections** suggests boundaries using title size, category changes, blank separators and page numbering. Edit names by double-clicking. Select starting pages before splitting. Use heading suggestions for inferred bookmark levels, one bookmark per selected page. Check names before sharing as they may contain private text.
 - **Summary** selects sentences from the original, ranks keywords and lists repeated headers or footers. The local report can contain document excerpts. Treat it as sensitive.
 - **Browse tools** groups the supported requests by task. Text inside a PDF is never treated as a command.
+
+## Convert and extract
+
+Choose **PDF to Word**, **PDF to Excel**, **Extract text** or **Extract images** on the start screen, then pick your files. With a document open, use **Convert & extract**. The default scope is the selected pages when you have a selection, otherwise all pages. Change the scope in the first menu. **Preview page** changes what you see while keeping the export scope intact.
+
+![PDFolio Excel preview with station names, codes and depth measurements in separate columns](../assets/conversion.png)
+
+| Tool | What to check |
+| --- | --- |
+| **PDF to Word** | DOCX files contain flowing paragraphs, heading styles, simple bullets and real tables. **Include inline pictures** places pictures in the text flow. No floating text boxes are created. Check column order and expect page breaks and formatting to change. |
+| **PDF to Excel** | Each table gets a separate worksheet. Try **Ruled tables** for grids or **Aligned columns** for borderless data. The preview shows the first 100 rows of each table. All detected rows are saved. Turn off **Recognise numbers** for identifiers or exact text. Leading-zero codes and formula-like strings stay text. |
+| **Extract text** | Saves one UTF-8 TXT file. By default adjacent lines are joined into paragraphs, with tabs between table cells. Choose **Keep PDF line breaks** to use the original extracted sequence. Pages are separated by form feeds. |
+| **Extract images** | Choose a parent folder. PDFolio creates a new folder with page-numbered JPEG and PNG files. **Skip duplicate images** saves one copy of byte-identical pictures. Scans may contain a single large picture. Vector drawings are excluded. |
+
+For a scan, check **OCR textless pages** to recognise English without changing the PDF. Verify names, codes and measurements. For other languages, run the workspace OCR tool first. A page containing even a small amount of text may need separate attention. If the preview finds nothing on a page, PDFolio will flag it before saving.
+
+Choose a new filename. Converted files are unencrypted, even when the PDF was protected. Text can include hidden OCR and embedded images can extend beyond visible crops. Check the output before sharing. See [how conversion works](CONVERSION.md) for limitations and test coverage.
 
 ## Scans and reversible edits
 
@@ -75,7 +96,7 @@ Automatic tagging supports simple text and image layouts. PDFolio checks extract
 
 ## Export
 
-- Export PDF saves the arrangement. Extract saves highlighted pages. Split before starts a new PDF at each selected page after page 1. Select all for one PDF per page. Split files use Part-001.pdf and subsequent names. Existing parts are never overwritten.
+- Export PDF saves the arrangement. Extract pages saves highlighted pages. Split before starts a new PDF at each selected page after page 1. Select all for one PDF per page. Split files use Part-001.pdf and subsequent names. Existing parts are never overwritten.
 - **Adaptive compression** in Quality evaluates supported RGB images individually. It skips masks and likely line art, tests JPEG candidates using structural similarity, and compares page renders and text before accepting a smaller file. Compression may produce little or no savings. Use Original in the preview to compare.
 - **Quality** offers original quality, balanced, small, custom and an integer MB limit per output. Fit retries at progressively lower resolutions down to 72 dpi. If the limit cannot be met, export stops. Preview & size renders one output, with zoom and page navigation. The comparison uses a fresh original-quality export of the same arrangement. Page numbers restart per file.
 - **Document** controls title, language, document metadata, annotations, attachments and script cleanup. Changing title discards XMP. Removing annotations can remove highlights and unapplied redaction marks. Cleanup is not a guarantee that every trace of sensitive information or active content is gone.

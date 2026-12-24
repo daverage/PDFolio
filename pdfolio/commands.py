@@ -13,7 +13,7 @@ GROUPS = {
         "ua": "Validate PDF/UA|pdf/ua|check pdf/ua|verapdf|pdf ua validation",
         "healthreport": "Save health report|export health report|export accessibility report|save accessibility report",
         "order": "Show reading order|reading order|screen reader preview|text order|check reading order",
-        "read": "Read extracted text|show text|extract text|read text",
+        "read": "Read extracted text|show text|read text",
         "review": "Analyse document|review|suggest improvements|show findings|review pages|analyse",
         "findblank": "Find blank pages|show blank pages|check for blank pages",
         "duplicates": "Find duplicates|find duplicate pages|show duplicate pages|remove duplicates|delete duplicates|remove duplicate pages|check for duplicates",
@@ -21,6 +21,12 @@ GROUPS = {
         "compare": "Compare PDFs|compare versions|compare documents|compare",
         "summary": "Summarise document|summarise|summary|show keywords|extract keywords|suggest title|summarise this pdf",
         "report": "Save analysis|export report|save report|export analysis",
+    },
+    "Convert and extract": {
+        "word": "Convert to Word|word|docx|convert pdf to word|pdf to word|pdf to docx|export to word|save as word|convert to docx",
+        "excel": "Convert to Excel|excel|xlsx|convert pdf to excel|pdf to excel|pdf to xlsx|export to excel|save as excel|extract tables|convert to xlsx",
+        "text": "Extract text|extract plain text|plain text|export text|save text|save as text|convert to text|pdf to text|txt|extract text from pdf",
+        "images": "Extract images|extract pictures|extract all images|extract photos|save images|export images|extract images from pdf",
     },
     "Files and workspace": {
         "add": "Add files|add images|open pdf|import images|merge pdfs|combine documents|merge files|merge|join pdfs|convert images to pdf",
@@ -242,6 +248,11 @@ def parse_one(s):
                     "verify",
                 ):
                     return name, None
+    if m := re.fullmatch(
+        rf"(?:convert|save|export) (?:({SCOPE})|this|pdf|document|file) (?:as|to|into) (?:a |an )?(?:editable )?(word|excel|docx|xlsx|text|txt)(?: document| spreadsheet| file)?",
+        s,
+    ):
+        return ALIASES[m[2]], m[1]
     if m := re.fullmatch(r"(?:go to|show|preview|view|open) page (\d+)", s):
         return "goto", int(m[1])
     s = re.sub(
@@ -276,6 +287,10 @@ def parse_one(s):
             "duplicate": "duplicate",
             "copy": "duplicate",
             "extract": "extract",
+            "extract images": "images",
+            "extract pictures": "images",
+            "extract text": "text",
+            "extract tables": "excel",
             "split before": "split",
             "reverse": "reverse",
             "redact": "redact",

@@ -205,6 +205,7 @@ class Desk(QWidget):
         button(top, "Add files", self.choose)
         self.assist_btn = button(top, "Assist", lambda: assist.launch(self))
         self.check = button(top, "Document health", self.health)
+        self.convert_btn = button(top, "Convert && extract", lambda: self.convert())
         self.save_all = button(top, "Export PDF", lambda: self.save("all"), True)
         self.toolbar = QFrame()
         bar = QHBoxLayout(self.toolbar)
@@ -230,11 +231,12 @@ class Desk(QWidget):
             if selected:
                 self.selected_actions.append(item)
 
+        self.menu.addSection("Project and scans")
         action("Save project…", lambda: assist.project(self, True))
         action("Open project…", lambda: assist.project(self, False))
         action("Edit steps…", lambda: assist.steps(self), True)
         action("Restore scans or crop…", lambda: assist.scans(self), True)
-        self.menu.addSeparator()
+        self.menu.addSection("Arrange pages")
         action("Rotate left", lambda: self.rotate(-90), True)
         action("Duplicate selection", self.duplicate, True)
         action("Insert blank page", self.blank)
@@ -245,12 +247,12 @@ class Desk(QWidget):
         action(
             "Select even pages", lambda: self.select_rows(range(1, len(self.pages), 2))
         )
-        self.menu.addSeparator()
+        self.menu.addSection("Combine and split")
         action("Interleave two documents…", self.interleave)
         action("Split every N pages…", self.split_every)
         action("Split at bookmarks…", self.split_bookmarks)
         action("Edit bookmark on page…", self.bookmark, True)
-        self.menu.addSeparator()
+        self.menu.addSection("Text and privacy")
         action("Make selected scans searchable…", self.ocr, True)
         action("Redact one page…", self.redaction, True)
         action("Sign a finished PDF…", lambda: sign_pdf(self))
@@ -289,6 +291,18 @@ class Desk(QWidget):
         formats = QLabel("PDF, JPG and PNG   ·   Processed on this device")
         formats.setObjectName("hint")
         center.addWidget(formats, alignment=Qt.AlignCenter)
+        center.addSpacing(24)
+        tools = QHBoxLayout()
+        tools.setSpacing(10)
+        from pdfolio.convert_ui import TOOLS
+
+        for key, (label, ext, description) in TOOLS.items():
+            shortcut = button(
+                tools, label, lambda checked=False, k=key: self.convert(k)
+            )
+            shortcut.setToolTip(description)
+            shortcut.setObjectName("shortcut")
+        center.addLayout(tools)
         self.stack.addWidget(empty)
         self.grid = Grid()
         self.stack.addWidget(self.grid)
@@ -303,13 +317,14 @@ class Desk(QWidget):
         foot.setContentsMargins(22, 0, 22, 0)
         layout.addLayout(foot)
         self.status = QLabel()
+        self.status.setTextFormat(Qt.PlainText)
         foot.addWidget(self.status)
         foot.addStretch()
         self.hint = QLabel("Drag to reorder   ·   Double-click to preview")
         self.hint.setObjectName("hint")
         foot.addWidget(self.hint)
         foot.addStretch()
-        self.extract = button(foot, "Extract", lambda: self.save("selected"))
+        self.extract = button(foot, "Extract pages", lambda: self.save("selected"))
         self.split = button(foot, "Split before", lambda: self.save("split"))
         for widget, tip in [
             (self.extract, "Save the selected pages as a new PDF"),
@@ -359,10 +374,12 @@ class Desk(QWidget):
             self.split,
             self.hint,
             self.assist_btn,
+            self.convert_btn,
             self.check,
             self.save_all,
         ):
             w.setVisible(bool(self.pages))
+        self.status.setToolTip("")
         self.status.setText(
             f"{len(self.pages)} pages   ·   {len(rows)} selected"
             if self.pages
@@ -431,6 +448,16 @@ class Desk(QWidget):
         label.setPixmap(preview(self.docs[path], n, size.width(), size.height()))
         QVBoxLayout(dialog).addWidget(label)
         dialog.exec()
+
+    def convert(self, kind="word", rows=None):
+        from pdfolio.convert_ui import Convert
+
+        if not self.pages:
+            self.choose()
+        if self.pages:
+            dialog = Convert(self, kind, rows)
+            dialog.exec()
+            dialog.deleteLater()
 
     def choose(self):
         self.add(
@@ -841,6 +868,22 @@ def main():
         with accessibility.repaired(doc, editor.plan, "Testing Folio", "en") as tagged:
             if accessibility.inspect(tagged).tags[0].role != "H1":
                 raise RuntimeError("Accessibility tag round trip failed")
+        from pdfolio import conversion
+        from io import BytesIO
+        from zipfile import ZipFile
+
+        flow = conversion.analyse(doc[0], 1, "word")
+        table = conversion.Block(
+            "table", pdf.Rect(), rows=[["Name", "Value"], ["Test", "20"]]
+        )
+        sheet = conversion.Page(1, [table])
+        for data, entry in [
+            (conversion.word([flow]), "word/document.xml"),
+            (conversion.excel([sheet]), "xl/worksheets/sheet1.xml"),
+        ]:
+            with ZipFile(BytesIO(data)) as package:
+                if not package.read(entry):
+                    raise RuntimeError("Office export failed")
         print(f"PDFolio {__version__} self-test passed")
         return
     desk = Desk()

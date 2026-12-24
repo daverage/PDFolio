@@ -15,7 +15,12 @@ GLYPHS = {
     "Assist": "M10 4q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9M19 2v6m-3-3h6",
     "Document health": "M4 3h16v18H4ZM8 12l3 3 5-6",
     "Export PDF": "M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6",
-    "Extract": "M5 7v14h12V7ZM9 3h12v14",
+    "PDF to Word": "M5 2h10l4 4v16H5ZM14 2v5h5M8 11h8M8 15h8M8 19h5",
+    "PDF to Excel": "M3 4h18v16H3ZM3 9h18M3 14h18M9 4v16M15 4v16",
+    "Extract text": "M3 5h18M3 10h13M3 15h16M3 20h10",
+    "Extract images": "M3 4h18v16H3ZM3 17l5-5 4 4 4-6 5 7M8 8h1",
+    "Convert && extract": "M4 8h15l-4-4m5 12H5l4 4",
+    "Extract pages": "M5 7v14h12V7ZM9 3h12v14",
     "Split before": "M4 4v16M20 4v16M12 2v4m0 4v4m0 4v4",
 }
 
@@ -59,6 +64,8 @@ def apply_style(app):
         QMenu::item:selected { background:#def4ef; color:#10463f; }
         QMenu::separator { height:1px; background:#e4ebf4; margin:4px; }
         QPushButton { background:white; border:1px solid #cbd6e4; border-radius:7px; padding:8px 11px; color:#223858; font-weight:600; }
+        QPushButton#shortcut { padding:17px 20px; font-size:14px; border-radius:10px; }
+        QPushButton:checked {background:#dcf5f0;border:2px solid #0b7167;color:#10534d;}
         QPushButton:hover { background:#e2f5f2; border-color:#57ab9e; }
         QPushButton:pressed { background:#c9ece8; }
         QPushButton::menu-indicator { subcontrol-position:right center; right:6px; }
@@ -73,6 +80,9 @@ def apply_style(app):
         QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus {border:2px solid #2e91df;}
         QFrame#empty { background:white; border:2px dashed #acbdcf; border-radius:16px; }
         QLineEdit,QPlainTextEdit,QSpinBox,QComboBox,QListWidget {background:white; border:1px solid #bdcbdc; border-radius:6px; padding:5px;}
+        QTextBrowser,QTableWidget { background:white; color:#172844; border:1px solid #c4d4df; border-radius:8px; padding:8px; }
+        QTableWidget { gridline-color:#d8e3eb; alternate-background-color:#f1f7fa; }
+        QHeaderView::section { background:#e0f3ef; color:#134b4a; border:none; padding:5px; }
         QTabWidget::pane {border:1px solid #d5dfe9; border-radius:6px;}
         QTabBar::tab {padding:10px 11px; color:#4b5f79;}
         QTabBar::tab:selected {color:#075f57; border-bottom:3px solid #08786e; font-weight:bold;}

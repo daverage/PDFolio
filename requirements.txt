@@ -3,3 +3,5 @@ PyMuPDF==1.26.7
 numpy==2.2.6
 opencv-python-headless==4.13.0.92
 pypdf==6.5.0
+python-docx==1.2.0
+XlsxWriter==3.2.5

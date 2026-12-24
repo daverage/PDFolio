@@ -2,12 +2,24 @@
 
 import os
 import sys
+from pathlib import Path
+
+import docx
 
 from PyInstaller.__main__ import run
 
 from pdfolio.studio import tessdir
 
 args = ["--windowed", "--onedir", "--name=PDFolio", "--clean"]
+
+args.extend(
+    [
+        "--add-data",
+        str(Path(docx.__file__).parent / "templates" / "default.docx")
+        + os.pathsep
+        + "docx/templates",
+    ]
+)
 args.extend(["--add-data", "VERSION" + os.pathsep + "."])
 args.extend(["--add-data", "assets/pdfolio.png" + os.pathsep + "assets"])
 if sys.platform == "darwin":
@@ -21,7 +33,6 @@ if sys.platform == "darwin":
     )
 elif sys.platform == "win32":
     from pdfolio import __version__
-    from pathlib import Path
 
     version = tuple(map(int, __version__.split("."))) + (0,)
     version_file = Path("build/pdfolio-version.txt")
@@ -49,7 +60,6 @@ run([*args, "app.py"])
 if sys.platform == "darwin":
     import plistlib
     import subprocess
-    from pathlib import Path
     from pdfolio import __version__
 
     bundle = Path(os.environ.get("FOLIO_DIST", "dist")) / "PDFolio.app"

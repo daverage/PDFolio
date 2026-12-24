@@ -883,6 +883,9 @@ class Assistant(QDialog):
         name, value = plan[0]
         if len(plan) == 1 and name == "tools":
             return self.tools()
+        if len(plan) == 1 and name in commands.GROUPS["Convert and extract"]:
+            rows = commands.rows(value, count, current, desk.rows()) if value else None
+            return leave(lambda: desk.convert(name, rows))
         export_tools = {
             "numbers",
             "export",
