@@ -265,10 +265,8 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(-1, dp(56));
         wide.setMargins(dp(4), dp(6), dp(4), 0);
         welcome.addView(button("Open PDFs or photos", TEAL, WHITE, () -> pick("*/*")), wide);
-        welcome.addView(Home.grid(this, tool -> { if (!work.busy) run(tool); }), -1, -2);
-        TextView privacy = label("Processed on this device  ·  No account", 13, MUTED, false);
-        privacy.setPadding(0, dp(20), 0, dp(6));
-        welcome.addView(privacy);
+        // Takes any spare height, so the tiles fill a tall screen.
+        welcome.addView(Home.grid(this, tool -> { if (!work.busy) run(tool); }), new LinearLayout.LayoutParams(-1, -2, 1));
         welcome.addView(button("About PDFolio", 0x00000000, TEAL, this::about));
         canvas.addView(scroll);
 

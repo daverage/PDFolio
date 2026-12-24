@@ -40,7 +40,7 @@ final class Home {
             }
             if (row == null || row.getChildCount() == COLUMNS) {
                 row = new LinearLayout(context);
-                all.addView(row, -1, -2);
+                all.addView(row, new LinearLayout.LayoutParams(-1, -2, 1));
             }
             row.addView(tile(context, tool, chosen, density), cell(density));
         }
@@ -67,10 +67,10 @@ final class Home {
     private static LinearLayout tile(Context context, Tool tool, Consumer<Tool> chosen, float density) {
         LinearLayout tile = new LinearLayout(context);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        tile.setGravity(Gravity.CENTER);
         tile.setMinimumHeight(Math.round(88 * density));
-        tile.setPadding(Math.round(2 * density), Math.round(12 * density), Math.round(2 * density),
-            Math.round(8 * density));
+        tile.setPadding(Math.round(2 * density), Math.round(10 * density), Math.round(2 * density),
+            Math.round(10 * density));
         GradientDrawable back = new GradientDrawable();
         back.setColor(Color.WHITE);
         back.setCornerRadius(14 * density);
