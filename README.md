@@ -18,7 +18,7 @@ Drop in PDFs or photos, move thumbnails into order and export a new document. PD
 | macOS · Apple Silicon | [**DMG**](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-macOS-arm64.dmg) | Open the image and drag PDFolio into Applications. |
 | Windows · x64 | [**ZIP**](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Windows-x64.zip) | Extract the entire folder, then open PDFolio.exe. Keep the supporting files beside it. |
 | Linux · x64 | [**tar.gz**](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Linux-x64.tar.gz) | Extract the archive and run `./PDFolio/PDFolio` from a desktop session. Built on Ubuntu 22.04. |
-| Android 8.0+ · preview | [**Build artifacts**](https://github.com/daverage/PDFolio/actions/workflows/android.yml) | Sign in to GitHub, open the latest successful run and download the APK. See [Android notes](android/README.md). |
+| Android 8.0+ · preview | [**APK**](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Android-preview.apk) | Open the APK on your device and allow installation when asked. Development-signed; see [Android notes](android/README.md). |
 
 The desktop downloads include English OCR data and the Python runtime. [Source code](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-source.zip), [checksums](https://github.com/daverage/PDFolio/releases/latest/download/SHA256SUMS.txt) and notes are on the [release page](https://github.com/daverage/PDFolio/releases/latest).
 

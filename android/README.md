@@ -4,7 +4,7 @@
 
 ## Try it
 
-Download the APK artifact from a successful [Android preview build](https://github.com/daverage/PDFolio/actions/workflows/android.yml). GitHub may require sign-in for build artifacts. Unzip the archive and open the APK on your Android device. Use a build you trust. The preview uses development signing. Builds signed with different keys cannot update one another. Save your work before uninstalling an earlier preview.
+[Download the APK](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Android-preview.apk) from the latest release and open it on your Android device. Use a build you trust. The preview uses development signing. Builds signed with different keys cannot update one another. Save your work before uninstalling an earlier preview.
 
 1. **Choose PDFs** or **Choose photos**. You can also share a PDF or photos to PDFolio from another app. Use **+ Add** to combine files. Photos become individual PDF pages, sized to fit and rotated using their orientation metadata.
 2. Tap thumbnails to select pages. Hold and drag to the gap between pages, or use **Earlier** and **Later**. **Rotate** turns selected pages clockwise. **Remove** changes the arrangement only. **Undo** restores up to 20 recent changes.

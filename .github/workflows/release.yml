@@ -93,8 +93,39 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  android:
+    name: Build Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+      - name: Build and test
+        working-directory: android
+        run: |
+          sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0"
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+          mkdir ../release
+          cp app/build/outputs/apk/debug/app-debug.apk ../release/PDFolio-Android-preview.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify ../release/PDFolio-Android-preview.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PDFolio-Android
+          path: release/*
+          if-no-files-found: error
+
   publish:
-    needs: package
+    needs: [package, android]
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v'))
     runs-on: ubuntu-latest
     permissions:
@@ -115,7 +146,7 @@ jobs:
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "$version"; fi
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then test "$(git log -1 --format=%s)" = "Release $version"; fi
-          for asset in PDFolio-Linux-x64.tar.gz PDFolio-Windows-x64.zip PDFolio-macOS-arm64.dmg; do test -s "release/$asset"; done
+          for asset in PDFolio-Linux-x64.tar.gz PDFolio-Windows-x64.zip PDFolio-macOS-arm64.dmg PDFolio-Android-preview.apk; do test -s "release/$asset"; done
           git archive --format=zip HEAD -o release/PDFolio-source.zip
           (cd release && sha256sum PDFolio-* > SHA256SUMS.txt)
           gh release create "$version" release/* --target "$GITHUB_SHA" --title "PDFolio $version" --notes-file docs/RELEASE.md --draft
