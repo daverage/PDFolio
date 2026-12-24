@@ -6,16 +6,21 @@
 
 [Download the APK](https://github.com/daverage/PDFolio/releases/latest/download/PDFolio-Android-preview.apk) from the latest release and open it on your Android device. Use a build you trust. The preview uses development signing. Builds signed with different keys cannot update one another. Save your work before uninstalling an earlier preview.
 
-1. **Choose PDFs** or **Choose photos**. You can also share a PDF or photos to PDFolio from another app. Use **+ Add** to combine files. Photos become individual PDF pages, sized to fit and rotated using their orientation metadata.
+1. **Choose PDFs**, **Choose photos** or **Scan with camera**. You can also share a PDF or photos to PDFolio from another app. Use **+ Add** and **Scan** to add more. After taking a photo, drag the four corners to the edges of the paper and PDFolio straightens it. Password-protected PDFs ask for their password.
 2. Tap thumbnails to select pages. Hold and drag to the gap between pages, or use **Earlier** and **Later**. **Rotate** turns selected pages clockwise. **Remove** changes the arrangement only. **Undo** restores up to 20 recent changes.
-3. **Preview** opens the first selected page or the first page of the document. Use Previous and Next to review it.
-4. **Save PDF** creates a copy using Android’s file picker. Choose all pages to merge, or select a subset to extract it. To split a document, save each selection in turn. Enable **Share after saving** to send the copy to another app.
+3. Open **⋮** to split, sign the selected page, duplicate pages, insert a blank page or start over.
+4. **Preview** opens the first selected page or the first page of the document.
+5. **Save PDF** creates a copy. Choose all pages or a selection, name it, and optionally make it smaller or set a password. Enable **Share after saving** to send it to another app.
+
+**Split** can start a new file before each selected page, every N pages or at every page. Choose a folder and the files are numbered for you.
+
+Your arrangement is kept when you close the app. PDFolio holds working copies, including unlocked copies of protected PDFs, in its private storage until you choose **Start over** (they are cleared the next time the app starts) or uninstall it.
+
+**Sign** places a picture of your handwritten signature on a page. It is not a certificate-based digital signature.
 
 ## Scope and privacy
 
-This first version focuses on page organisation. PDF content and drawing resources are copied directly, so searchable pages retain their text. Photo pages are downsampled for phone memory. The app does not perform OCR, office conversion, signing, redaction or accessibility repairs.
-
-The output is an unencrypted PDF of the arranged page content. Links, comments, bookmarks and document-level tags are omitted. Protected and form PDFs are unsupported. Check the copy before sharing. Removing pages is not secure redaction. The app keeps temporary copies in its private cache and removes them on normal session exit. Older abandoned cache folders are cleared on a later launch. Save before leaving the app as Android may end the session. Your chosen storage provider or share target may sync files independently.
+The app organises pages. Page content and drawing resources are copied directly, so searchable pages retain their text. Comments, links, bookmarks and accessibility tags are not kept, and PDF forms are not supported. **Smaller file** re-encodes large pictures at lower quality. Photo and scan pages are downsampled for phone memory. It does not perform OCR, office conversion, redaction or accessibility repairs. Nothing is uploaded; scanning uses your phone's camera app.
 
 ## Build
 

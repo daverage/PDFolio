@@ -20,7 +20,7 @@ python build.py                    # PyInstaller build (pyinstaller==6.17.0), ou
 
 OCR needs `eng.traineddata` in a local `tessdata/` dir or via `TESSDATA_PREFIX` (`studio.tessdir()` resolves it; `build.py` bundles it).
 
-Android (`android/`): OpenJDK 17, Gradle 8.9, SDK 35, `ANDROID_HOME` set; `gradle :app:testDebugUnitTest :app:assembleDebug`.
+Android (`android/`): OpenJDK 17, Gradle 8.9, SDK 35, `ANDROID_HOME` set; `gradle :app:testDebugUnitTest :app:assembleDebug`. There is no wrapper in the repo. On-device checks: install the app and androidTest APKs, then `adb shell am instrument -w com.daverage.pdfolio.test/com.daverage.pdfolio.DeviceCheck` (Android imaging cannot be unit tested).
 
 ## Architecture
 

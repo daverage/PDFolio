@@ -1,6 +1,14 @@
 package com.daverage.pdfolio;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -108,6 +116,80 @@ final class Book {
         for (int j = 0; j < size(); j++) {
             int i = back ? j : size() - j - 1;
             if (checked(i)) Collections.swap(pages, i, i + (back ? -1 : 1));
+        }
+    }
+
+    /** Copies each selected page after itself and selects the copies. */
+    void duplicate() {
+        if (count() == 0) return;
+        remember();
+        Set<Page> copies = new HashSet<>();
+        for (int i = 0; i < size(); i++) {
+            Page page = get(i);
+            if (!selected.contains(page)) continue;
+            Page copy = new Page(page.file, page.name, page.index, page.angle);
+            pages.add(++i, copy);
+            copies.add(copy);
+        }
+        deselect();
+        selected.addAll(copies);
+    }
+
+    /** The gap after the last selected page, or the end. */
+    int insertionPoint() {
+        for (int i = size() - 1; i >= 0; i--) if (checked(i)) return i + 1;
+        return size();
+    }
+
+    void insert(int at, Page page) {
+        remember();
+        pages.add(at, page);
+        deselect();
+    }
+
+    boolean replace(Page old, Page replacement) {
+        int i = pages.indexOf(old);
+        if (i < 0) return false;
+        remember();
+        pages.set(i, replacement);
+        if (selected.remove(old)) selected.add(replacement);
+        return true;
+    }
+
+    void clear() {
+        pages.clear();
+        selected.clear();
+        history.clear();
+    }
+
+    /** Writes the arrangement so it survives the app being closed. Files are siblings of target. */
+    void save(File target) throws IOException {
+        File temp = new File(target.getPath() + ".tmp");
+        try (Writer out = new OutputStreamWriter(Files.newOutputStream(temp.toPath()), StandardCharsets.UTF_8)) {
+            for (Page page : pages) {
+                out.write(page.file.getName() + "\t" + page.index + "\t" + page.angle + "\t"
+                    + page.name.replaceAll("[\\t\\r\\n]", " ") + "\n");
+            }
+        }
+        Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** Restores a saved arrangement, skipping anything missing or damaged. */
+    void load(File source) {
+        clear();
+        if (!source.isFile()) return;
+        try (BufferedReader in = new BufferedReader(
+                new InputStreamReader(Files.newInputStream(source.toPath()), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = in.readLine()) != null) {
+                String[] part = line.split("\t", 4);
+                if (part.length != 4) continue;
+                File file = new File(source.getParentFile(), new File(part[0]).getName());
+                if (!file.isFile()) continue;
+                pages.add(new Page(file, part[3], Integer.parseInt(part[1]), Integer.parseInt(part[2])));
+            }
+        } catch (IOException | NumberFormatException ignored) {
+            // Keep whatever was read before the damage.
         }
     }
 }

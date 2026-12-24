@@ -124,4 +124,79 @@ public class BookTest {
             assertEquals(90,untouched.getPage(0).getRotation());
         }
     }
+
+    private String ranges(List<int[]> list) {
+        StringBuilder s = new StringBuilder();
+        for (int[] range : list) s.append(range[0]).append(':').append(range[1]).append(' ');
+        return s.toString().trim();
+    }
+
+    @Test public void splitRanges() {
+        assertEquals("0:2 2:5 5:7", ranges(Split.before(Arrays.asList(0, 2, 5), 7)));
+        assertEquals("0:3 3:6 6:7", ranges(Split.every(3, 7)));
+        assertEquals("0:7", ranges(Split.every(Integer.MAX_VALUE, 7)));
+        assertEquals("", ranges(Split.every(0, 7)));
+        assertEquals("3 files: pages 1–2, 3–5, 6–7", Split.describe(Split.before(Arrays.asList(2, 5), 7)));
+    }
+
+    @Test public void duplicateInsertAndReplace() {
+        Book b = book();
+        b.toggle(1);
+        b.duplicate();
+        assertEquals("011234", order(b));
+        assertEquals(1, b.count());
+        assertTrue(b.checked(2));
+        assertEquals(3, b.insertionPoint());
+        b.insert(3, new Book.Page(null, "blank", 9, 0));
+        assertEquals("0119234", order(b));
+        assertTrue(b.replace(b.get(0), new Book.Page(null, "signed", 8, 0)));
+        assertEquals("8119234", order(b));
+        b.undo();
+        b.undo();
+        b.undo();
+        assertEquals("01234", order(b));
+    }
+
+    @Test public void arrangementSurvivesRestart() throws Exception {
+        File original = create("A", "B");
+        File manifest = new File(original.getParentFile(), "pages.txt");
+        Book b = new Book();
+        b.add(PdfPages.inspect(original, "tab\tname"));
+        b.toggle(1);
+        b.rotate();
+        b.move(1, 0);
+        b.save(manifest);
+        Book restored = new Book();
+        restored.load(manifest);
+        assertEquals("10", order(restored));
+        assertEquals(90, restored.get(0).angle);
+        assertEquals("tab name", restored.get(0).name);
+        assertTrue(original.delete());
+        restored.load(manifest);
+        assertEquals(0, restored.size());
+    }
+
+    @Test public void passwordProtectAndUnlock() throws Exception {
+        File original = create("SECRET");
+        File locked = tmp.newFile();
+        PdfPages.export(PdfPages.inspect(original, "x"), locked, false, "pa55");
+        assertThrows(PdfPages.Locked.class, () -> PdfPages.inspect(locked, "x"));
+        File open = tmp.newFile();
+        assertThrows(PdfPages.Locked.class, () -> PdfPages.unlock(locked, "wrong", open));
+        PdfPages.unlock(locked, "pa55", open);
+        assertEquals(1, PdfPages.inspect(open, "x").size());
+    }
+
+    @Test public void signatureFollowsPageRotation() {
+        // Upright: the box sits where it was drawn, with PDF's y axis pointing up.
+        assertArrayEquals(new float[]{50, 0, 0, 20, 10, 160},
+            Stamp.matrix(.1f, .1f, .5f, .1f, 0, 0, 100, 200, 0), .001f);
+        // Quarter turn: image "right" runs up the page, image "up" runs towards -x.
+        assertArrayEquals(new float[]{0, 100, -10, 0, 20, 20},
+            Stamp.matrix(.1f, .1f, .5f, .1f, 0, 0, 100, 200, 90), .001f);
+        assertArrayEquals(new float[]{-50, 0, 0, -20, 90, 40},
+            Stamp.matrix(.1f, .1f, .5f, .1f, 0, 0, 100, 200, 180), .001f);
+        assertArrayEquals(new float[]{0, -100, 10, 0, 80, 180},
+            Stamp.matrix(.1f, .1f, .5f, .1f, 0, 0, 100, 200, 270), .001f);
+    }
 }

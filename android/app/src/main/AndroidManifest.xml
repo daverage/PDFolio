@@ -2,7 +2,9 @@
     <application android:theme="@style/PDFolio" android:label="PDFolio"
         android:icon="@drawable/pdfolio" android:allowBackup="false"
         android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -20,5 +22,7 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <provider android:name=".Captures" android:authorities="com.daverage.pdfolio.captures"
+            android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

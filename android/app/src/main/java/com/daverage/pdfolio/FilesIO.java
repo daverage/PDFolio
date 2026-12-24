@@ -7,12 +7,18 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
-import android.graphics.pdf.PdfDocument;
+import android.graphics.Paint;
 import android.graphics.pdf.PdfRenderer;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
+
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.pdmodel.PDPage;
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream;
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -24,6 +30,18 @@ import java.util.List;
 
 /** All reads, rendering and writing happen on worker threads. */
 final class FilesIO {
+    /** A copied source that cannot be opened until the user supplies its password. */
+    static final class NeedsPassword extends IOException {
+        final File file;
+        final String name;
+
+        NeedsPassword(File file, String name) {
+            super("This PDF needs a password.");
+            this.file = file;
+            this.name = name;
+        }
+    }
+
     static void copy(InputStream input, OutputStream output) throws IOException {
         if (input == null || output == null) throw new IOException("The file provider is unavailable.");
         byte[] buf = new byte[65536];
@@ -38,32 +56,57 @@ final class FilesIO {
             if (c != null && c.moveToFirst() && !c.isNull(0)) name = c.getString(0);
         }
         File input = File.createTempFile("source", ".pdf", dir);
-        boolean success = false;
+        boolean keep = false;
         try {
             try (InputStream in = resolver.openInputStream(uri); OutputStream out = new FileOutputStream(input)) {
                 copy(in, out);
             }
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(input.getPath(), bounds);
+            BitmapFactory.Options bounds = bounds(input);
             if (bounds.outWidth > 0 && bounds.outHeight > 0) {
                 File photo = input;
                 input = File.createTempFile("photo", ".pdf", dir);
                 try { photoPdf(photo, input, bounds); }
                 finally { photo.delete(); }
             }
-            List<Book.Page> result = PdfPages.inspect(input, name);
-            success = true;
+            List<Book.Page> result;
+            try {
+                result = PdfPages.inspect(input, name);
+            } catch (PdfPages.Locked e) {
+                keep = true;
+                throw new NeedsPassword(input, name);
+            }
+            // The previewer cannot read encrypted files, even ones that need no password.
+            File plain = File.createTempFile("source", ".pdf", dir);
+            if (PdfPages.decrypt(input, plain)) {
+                input.delete();
+                input = plain;
+                result = PdfPages.inspect(input, name);
+            } else {
+                plain.delete();
+            }
+            keep = true;
             return result;
         } finally {
-            if (!success) input.delete();
+            if (!keep) input.delete();
         }
     }
 
-    static void photoPdf(File file, File output, BitmapFactory.Options opts) throws IOException {
+    private static BitmapFactory.Options bounds(File file) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getPath(), bounds);
+        return bounds;
+    }
+
+    /** Decodes a picture the right way up, sampled so neither side exceeds maxSide. */
+    static Bitmap picture(File file, int maxSide) throws IOException {
+        return picture(file, bounds(file), maxSide);
+    }
+
+    private static Bitmap picture(File file, BitmapFactory.Options opts, int maxSide) throws IOException {
         opts.inJustDecodeBounds = false;
         opts.inSampleSize = 1;
-        while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 3000) opts.inSampleSize *= 2;
+        while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > maxSide) opts.inSampleSize *= 2;
         Bitmap bitmap = BitmapFactory.decodeFile(file.getPath(), opts);
         if (bitmap == null) throw new IOException("Unable to decode this picture.");
         int exif = 1;
@@ -79,25 +122,67 @@ final class FilesIO {
             case 6: transform.setRotate(90); break;
             case 7: transform.setRotate(270); transform.postScale(-1, 1); break;
             case 8: transform.setRotate(270); break;
+            default: return bitmap;
         }
-        android.graphics.RectF bounds = new android.graphics.RectF(0, 0, bitmap.getWidth(), bitmap.getHeight());
-        transform.mapRect(bounds);
-        transform.postTranslate(-bounds.left, -bounds.top);
-        float scale = 842f / Math.max(bounds.width(), bounds.height());
-        transform.postScale(scale, scale);
-        PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(
-            Math.max(1, Math.round(bounds.width() * scale)),
-            Math.max(1, Math.round(bounds.height() * scale)), 1).create();
-        PdfDocument pdf = new PdfDocument(); try (FileOutputStream out = new FileOutputStream(output)) {
-            PdfDocument.Page page = pdf.startPage(info);
-            Canvas canvas = page.getCanvas();
+        Bitmap upright = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), transform, true);
+        if (upright != bitmap) bitmap.recycle();
+        return upright;
+    }
+
+    static void photoPdf(File file, File output, BitmapFactory.Options opts) throws IOException {
+        Bitmap bitmap = picture(file, opts, 3000);
+        try { bitmapPdf(bitmap, output); }
+        finally { bitmap.recycle(); }
+    }
+
+    /** One page, long side A4 length, holding the picture as a JPEG on white. */
+    static void bitmapPdf(Bitmap bitmap, File output) throws IOException {
+        Bitmap flat = bitmap;
+        if (bitmap.hasAlpha()) {
+            flat = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(flat);
             canvas.drawColor(Color.WHITE);
-            canvas.drawBitmap(bitmap, transform, null);
-            pdf.finishPage(page);
-            pdf.writeTo(out);
-        } finally {
-            pdf.close(); bitmap.recycle();
+            canvas.drawBitmap(bitmap, 0, 0, null);
+            // Otherwise the encoder adds a needless transparency mask.
+            flat.setHasAlpha(false);
         }
+        float scale = 842f / Math.max(flat.getWidth(), flat.getHeight());
+        float width = Math.max(1, Math.round(flat.getWidth() * scale));
+        float height = Math.max(1, Math.round(flat.getHeight() * scale));
+        try (PDDocument pdf = new PDDocument()) {
+            PDPage page = new PDPage(new PDRectangle(width, height));
+            pdf.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(pdf, page)) {
+                content.drawImage(JPEGFactory.createFromImage(pdf, flat, 0.9f), 0, 0, width, height);
+            }
+            pdf.save(output);
+        } finally {
+            if (flat != bitmap) flat.recycle();
+        }
+    }
+
+    /**
+     * Straightens the four-sided area of a photo into a rectangle.
+     * Corners are x,y pairs: top left, top right, bottom right, bottom left.
+     */
+    static Bitmap straighten(Bitmap photo, float[] c) throws IOException {
+        float width = Math.max(distance(c, 0, 1), distance(c, 3, 2));
+        float height = Math.max(distance(c, 0, 3), distance(c, 1, 2));
+        float scale = Math.min(1f, 3000f / Math.max(width, height));
+        int w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
+        Matrix matrix = new Matrix();
+        if (!matrix.setPolyToPoly(c, 0, new float[]{0, 0, w, 0, w, h, 0, h}, 0, 4)) {
+            throw new IOException("Move the corners further apart.");
+        }
+        Bitmap result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(result);
+        canvas.drawColor(Color.WHITE);
+        canvas.drawBitmap(photo, matrix, new Paint(Paint.FILTER_BITMAP_FLAG));
+        return result;
+    }
+
+    private static float distance(float[] c, int a, int b) {
+        return (float) Math.hypot(c[a * 2] - c[b * 2], c[a * 2 + 1] - c[b * 2 + 1]);
     }
 
     static Bitmap render(Book.Page entry, int side) throws IOException {
