@@ -1,0 +1,105 @@
+name: Complete PDFolio 0.5.0 from its original source
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/complete-050.yml]
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            platform: macOS-arm64
+    env:
+      QT_QPA_PLATFORM: offscreen
+      TESSDATA_PREFIX: ${{ github.workspace }}/tessdata
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: aaa2a9e9b66b06ba649029e3d0012e58dd666039
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install build dependencies and verified English OCR data
+        run: |
+          python -m pip install -r requirements.txt pyinstaller==6.17.0
+          mkdir -p tessdata
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata -o tessdata/eng.traineddata
+          python -c "import hashlib,pathlib; assert hashlib.sha256(pathlib.Path('tessdata/eng.traineddata').read_bytes()).hexdigest() == '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'"
+      - name: Test and freeze application
+        run: |
+          python -m unittest -v
+          python build.py
+          mkdir -p release
+      - name: Verify macOS application and create DMG
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          codesign --verify --deep --strict dist/PDFolio.app
+          unset TESSDATA_PREFIX
+          dist/PDFolio.app/Contents/MacOS/PDFolio --self-test
+          mkdir installer
+          ditto dist/PDFolio.app installer/PDFolio.app
+          ln -s /Applications installer/Applications
+          git archive --format=zip HEAD -o installer/PDFolio-source.zip
+          hdiutil create -volname PDFolio -srcfolder installer -format UDZO release/PDFolio-macOS-arm64.dmg
+          hdiutil verify release/PDFolio-macOS-arm64.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDFolio-${{ matrix.platform }}
+          path: release/*
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: aaa2a9e9b66b06ba649029e3d0012e58dd666039
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51574232578
+          pattern: PDFolio-*-x64
+          path: release
+          merge-multiple: true
+      - name: Publish verified downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(cat VERSION)"
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "$version"; fi
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then test "$(git log -1 --format=%s)" = "Release $version"; fi
+          for asset in PDFolio-Linux-x64.tar.gz PDFolio-Windows-x64.zip PDFolio-macOS-arm64.dmg; do test -s "release/$asset"; done
+          git archive --format=zip HEAD -o release/PDFolio-source.zip
+          (cd release && sha256sum PDFolio-* > SHA256SUMS.txt)
+          if gh release view "$version" >/dev/null 2>&1; then exit 0; fi
+          gh release create "$version" release/* --target "aaa2a9e9b66b06ba649029e3d0012e58dd666039" --title "PDFolio $version" --notes-file docs/RELEASE.md --draft
+          gh release edit "$version" --draft=false --latest
+          gh release view "$version" --json isDraft,url,assets --jq '{draft:.isDraft,url:.url,files:[.assets[].name]}'
+          mkdir verified
+          gh release download "$version" --dir verified
+          (cd verified && sha256sum -c ../release/SHA256SUMS.txt)
