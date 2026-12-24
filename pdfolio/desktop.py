@@ -717,6 +717,7 @@ class Desk(QWidget):
         names=None,
         adaptive=False,
         title=None,
+        settings=(),
     ):
         rows = self.rows()
         if mode == "split":
@@ -736,6 +737,24 @@ class Desk(QWidget):
             options.limit.setValue(target)
         if document_tab:
             options.tabs.setCurrentIndex(1)
+        for name in settings:
+            if name == "password":
+                options.tabs.setCurrentIndex(2)
+            elif name in ("metadata", "annotations", "attachments", "scripts"):
+                options.tabs.setCurrentIndex(1)
+                options.clean[
+                    ["metadata", "annotations", "attachments", "scripts"].index(name)
+                ].setChecked(True)
+            elif name == "numbers":
+                options.numbers.setChecked(True)
+            elif name == "document":
+                options.tabs.setCurrentIndex(1)
+            elif name in ("quality", "small", "high", "custom"):
+                options.preset.setCurrentIndex(
+                    {"quality": 6, "small": 5, "high": 7, "custom": 3}[name]
+                )
+            elif name == "size":
+                QTimer.singleShot(0, options.inspect)
         if not options.exec():
             return
         if mode == "split":

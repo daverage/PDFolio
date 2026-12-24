@@ -10,6 +10,7 @@ import numpy as np
 import pymupdf as pdf
 
 from pdfolio import vision
+from pdfolio.commands import command as command
 
 STOP = set(
     "and the this that with are from have into has your you can which for will not but was its they page more than their these about our all also may only were would been".split()
@@ -317,39 +318,6 @@ def analyse(doc, tick=lambda i: None):
         privacy=privacy(doc),
         tags=tag_checks(doc),
     )
-
-
-def command(text):
-    """Parse whole clauses. Reject unsupported or ambiguous requests."""
-    plan = []
-    for part in re.split(
-        r"\s*(?:,|\band\b|\bthen\b)\s*", text.lower().strip().rstrip(".")
-    ):
-        if not part:
-            continue
-        if re.fullmatch(r"(?:remove|delete) (?:all )?blank pages", part):
-            plan.append(("blank", None))
-        elif re.fullmatch(r"rotate (?:all )?upside[ -]down pages", part):
-            plan.append(("orientation", None))
-        elif re.fullmatch(r"(?:reverse|reverse pages|reverse page order)", part):
-            plan.append(("reverse", None))
-        elif re.fullmatch(r"(?:deskew|straighten)(?: all)?(?: pages)?", part):
-            plan.append(("deskew", None))
-        elif re.fullmatch(r"(?:add |generate )?bookmarks", part):
-            plan.append(("bookmarks", None))
-        elif re.fullmatch(r"summarise|summarize|summarise document", part):
-            plan.append(("summary", None))
-        elif m := re.fullmatch(
-            r"compress(?: (?:this|pdf))? (?:under|below|to) (\d{1,4})\s*mb", part
-        ):
-            if not int(m[1]):
-                raise ValueError("Use a positive MB target.")
-            plan.append(("compress", int(m[1])))
-        else:
-            raise ValueError("Unsupported command: " + part)
-    if not plan:
-        raise ValueError("Enter a command first.")
-    return plan
 
 
 def verify(doc, term):

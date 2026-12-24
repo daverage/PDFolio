@@ -48,6 +48,9 @@ def apply_style(app):
     app.setStyleSheet("""
         QWidget { font-size: 13px; }
         QFrame#header { background:#142641; }
+        QLabel#sectionTitle { color:#142641; font-size:21px; font-weight:700; }
+        QLabel#detail { color:#144943; background:#e0f3ef; padding:12px; border-radius:8px; }
+        QLineEdit#request { padding:10px; font-size:14px; }
         QLabel#brand { color:white; font-size:23px; font-weight:700; }
         QLabel#title { color:#142641; font-size:26px; font-weight:700; }
         QLabel#hint { color:#536781; }

@@ -4,6 +4,25 @@
 
 ## Offline Assist
 
+**Development version on main.** The expanded command catalogue and grouped health report described here are newer than [the 0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
+
+Type a request and press Return, or choose **Browse tools** to search by topic. You can edit the example before running it. The local parser recognises specific actions and variants in English. It suggests tools for unfamiliar requests. It does not send prompts or documents to a language model.
+
+| Try saying | What happens |
+| --- | --- |
+| Check for accessibility issues | Opens Document health with Accessibility selected. Select a finding for guidance and a page preview. |
+| Show reading order | Opens Accessibility with numbered blocks. Select text to highlight its location. |
+| Find personal information | Opens Privacy. Review and check the matches you want to redact. |
+| Rotate pages 2–4 left and remove page 6 | Previews the edits using the original page numbers. Apply them together or cancel. |
+| Move page 5 before page 2 | Previews a move to the specified gap. |
+| Extract pages 1, 3 and 5 | Opens export options for those pages. |
+| Split every 3 pages | Opens export options for consecutive parts. |
+| Remove metadata and compress below 5 MB | Preselects cleanup and a size target. Check settings before saving. |
+| Restore scans | Opens the before-and-after view for your selection or the displayed page. |
+| What can you do? | Shows the searchable tool catalogue. |
+
+Use page numbers starting at 1. For targeted page edits, an explicit range takes precedence over the selection. Combine compatible edits or export options with “and”. Tools requiring independent dialogs may need separate requests. Enter passwords only in the dedicated password prompts.
+
 Open files, then choose **Assist**. Analysis runs in a cancellable local process. It does not connect to Ollama, a cloud model or any network service. The app uses English text patterns, visual measurements and existing document text. For image-only pages, first select the scans and run OCR under More.
 
 - **Review** shows candidate blank pages, similar pages, possible skew, spreads, cropped content, invisible text and annotations. Click a finding to see the page. Check specific fixes and inspect the plan before applying. Compare another PDF side-by-side by page number. Similarity scores compare low-resolution previews, so verify small details. Orientation checking uses English OCR at four angles and skips uncertain results.
@@ -11,7 +30,7 @@ Open files, then choose **Assist**. Analysis runs in a cancellable local process
 - **Privacy** highlights possible email addresses, telephone numbers, UK National Insurance numbers, postcodes, IPv4 addresses and payment card numbers. Check each box before redacting. Cleanup is available on export. Verify a saved PDF by entering a phrase. PDFolio checks extracted text, metadata, PDF objects and English OCR on visible pages and supported embedded images. It can miss unusual encodings, cropped content and attachments. Review the export independently.
 - **Sections** suggests boundaries using title size, category changes, blank separators and page numbering. Edit names by double-clicking. Select starting pages before splitting. Use heading suggestions for inferred bookmark levels, one bookmark per selected page. Check names before sharing as they may contain private text.
 - **Summary** selects sentences from the original, ranks keywords and lists repeated headers or footers. The local report can contain document excerpts. Treat it as sensitive.
-- **Commands** lists the supported English phrases. Try “remove blank pages and compress below 5 MB”. The parser accepts only listed operations and asks for review. It does not interpret text inside PDFs as commands.
+- **Browse tools** groups the supported requests by task. Text inside a PDF is never treated as a command.
 
 ## Scans and reversible edits
 
@@ -34,7 +53,7 @@ Drop PDFs, JPEGs and PNGs on the window or choose Add files. Drag a page to the 
 
 ## Document Health
 
-Inspect the current arrangement before export settings. Select a finding and choose Review pages to highlight affected pages. OCR scans selects all textless scan candidates. Text order shows extracted text. Fix on export opens the Document tab. Reports are plain text. Check the final exported file separately by opening it in a fresh session.
+Inspect the current arrangement before export settings. Filter by Accessibility, Privacy or Pages. Select a finding to see the guidance, then use Select affected pages to highlight them in the workspace. Read page text shows the extracted sequence. Run OCR on affected scans selects the textless scan candidates. Edit title, language or privacy opens the Document tab. Reports are plain text. Check the final exported file separately by opening it in a fresh session.
 
 The checks look for a title, language, structure tree, standard headings, direct figure descriptions, pale text, candidate scans, possible blanks, matching page previews, image resolution, document information, script indicators, embedded files and annotations. Colour checks assume light backgrounds. Thumbnails can miss small differences. These are screening hints, not a security audit or accessibility certification. Review reading order, semantic structure, contrast and meaningful descriptions manually.
 

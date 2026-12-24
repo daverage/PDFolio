@@ -23,6 +23,8 @@ Choose a build from the [latest release](https://github.com/daverage/PDFolio/rel
 
 The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check the download against **SHA256SUMS.txt** on the release page using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
 
+**On main** · [Expanded Assist and accessibility review](docs/GUIDE.md#offline-assist) are available from source. For the published app use the [0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
+
 ## First document
 
 1. **Add files** or drop PDFs, JPEGs and PNGs into the window. Drag a page to the green line to move it. Adjust **Size** to fit more pages and double-click to preview.

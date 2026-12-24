@@ -28,8 +28,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pdfolio import intelligence, recipes, studio, vision
-from pdfolio.panels import busy, button, preview, spin
+from pdfolio import commands, intelligence, recipes, studio, vision
+from pdfolio.panels import Health, busy, button, preview, sign_pdf, spin
 
 
 def guard(parent, fn):
@@ -131,7 +131,7 @@ def split_spreads(desk, rows, fraction):
     desk.change(pages)
 
 
-def scans(desk):
+def scans(desk, choice="restore"):
     def show():
         rows = desk.rows()
         key = desk.pages[min(rows)]
@@ -164,7 +164,8 @@ def scans(desk):
         ]:
             boxes[name] = QCheckBox(label)
             controls.addWidget(boxes[name])
-        boxes["deskew"].setChecked(True)
+        boxes.get(choice, boxes["deskew"]).setChecked(True)
+        mode.setCurrentIndex({"crop": 1, "spread": 2}.get(choice, 0))
         margins = []
         for title in ["Left", "Top", "Right", "Bottom"]:
             field = spin(0, 45, 4)
@@ -373,33 +374,65 @@ class Assistant(QDialog):
         self.setWindowTitle("PDFolio Assist   ·   Local engine")
         self.resize(1030, 715)
         root = QVBoxLayout(self)
+        root.setContentsMargins(20, 16, 20, 16)
+        root.setSpacing(10)
+        heading = QLabel("Assist")
+        heading.setObjectName("sectionTitle")
+        root.addWidget(heading)
         command = QHBoxLayout()
         root.addLayout(command)
         self.input = QLineEdit()
+        self.input.setObjectName("request")
+        self.input.setAccessibleName("Request a PDF tool")
+        self.input.setClearButtonEnabled(True)
+        self.input.setMaxLength(500)
         self.input.returnPressed.connect(lambda: self.safe(self.plan))
         self.input.setPlaceholderText(
-            "Try “remove blank pages and compress below 5 MB”"
+            "Try “check for accessibility issues” or “rotate pages 2–4 left”"
         )
         command.addWidget(self.input)
-        button(command, "Preview plan", lambda: self.safe(self.plan))
-        button(command, "Commands", self.commands)
+        button(command, "Run request", lambda: self.safe(self.plan)).setObjectName(
+            "primary"
+        )
+        button(command, "Browse tools…", lambda: self.tools(self.input.text()))
+        self.feedback = QLabel()
+        self.feedback.setObjectName("detail")
+        self.feedback.setWordWrap(True)
+        self.feedback.setTextFormat(Qt.PlainText)
+        root.addWidget(self.feedback)
+        self.feedback.hide()
+        self.input.textChanged.connect(self.feedback.hide)
+        if self.desk.rows():
+            root.addWidget(
+                QLabel(
+                    f"{len(self.desk.rows())} selected   ·   Name specific pages to override the selection. Edits are reviewed before applying."
+                )
+            )
+        else:
+            root.addWidget(
+                QLabel(
+                    "Local processing   ·   Give page numbers or use the displayed page. Review edits before applying."
+                )
+            )
         body = QHBoxLayout()
         root.addLayout(body, 1)
         left = QVBoxLayout()
         body.addLayout(left)
         nav = QHBoxLayout()
         left.addLayout(nav)
-        button(nav, "‹", lambda: self.index.stepDown())
+        button(nav, "Previous", lambda: self.index.stepDown())
         self.index = spin(1, len(doc), min(desk.rows() or {0}) + 1)
         self.index.setPrefix("Page ")
         self.index.setSuffix(f" / {len(doc)}")
         nav.addWidget(self.index)
-        button(nav, "›", lambda: self.index.stepUp())
+        button(nav, "Next", lambda: self.index.stepUp())
         self.image = QLabel()
-        self.image.setFixedSize(430, 530)
+        self.image.setMinimumSize(280, 310)
+        self.image.setAccessibleName("Current page preview")
         self.image.setAlignment(Qt.AlignCenter)
-        left.addWidget(self.image)
-        self.overlay = QCheckBox("Show suggested order and warnings")
+        self.image.setAlignment(Qt.AlignCenter)
+        left.addWidget(self.image, 1)
+        self.overlay = QCheckBox("Highlight findings on page")
         self.overlay.setChecked(True)
         left.addWidget(self.overlay)
         self.tabs = QTabWidget()
@@ -444,13 +477,19 @@ class Assistant(QDialog):
         action(review, "Restore or split displayed scan…", self.restore)
         action(review, "Compare with another PDF…", self.compare)
         action(review, "Optimise document…", self.optimise)
-        access = tab("Reading order")
+        access = tab("Accessibility")
+        action(access, "Check for accessibility issues…", self.show_health)
+        self.access_note = QLabel()
+        self.access_note.setObjectName("detail")
+        self.access_note.setWordWrap(True)
+        access.addWidget(self.access_note)
         note(
             access,
             "Estimated visual order, not screen-reader output. Select a block to locate it. Confirm tags, contrast and descriptions manually.",
         )
         self.order = QListWidget()
         self.order.setWordWrap(True)
+        self.order.setAccessibleName("Suggested reading sequence")
         access.addWidget(self.order)
         self.order.currentRowChanged.connect(self.draw)
         note(
@@ -523,6 +562,9 @@ class Assistant(QDialog):
         sections.insertWidget(1, self.section_notice)
         self.index.valueChanged.connect(self.refresh)
         self.tabs.currentChanged.connect(self.draw)
+        self.tabs.currentChanged.connect(lambda i: self.overlay.setVisible(i in (1, 2)))
+        self.overlay.hide()
+        self.input.setFocus()
         self.overlay.toggled.connect(self.draw)
         from PySide6.QtWidgets import QPushButton
 
@@ -558,6 +600,13 @@ class Assistant(QDialog):
         self.section_notice.setText(
             f"Page {self.index.value()}   ·   {self.pages[self.index.value() - 1]['category']}"
         )
+        page = self.pages[self.index.value() - 1]
+        flags = sum(bool(b["issues"]) for b in page["blocks"])
+        self.access_note.setText(
+            f"Page {self.index.value()}   ·   {len(page['blocks'])} blocks   ·   {flags} to review"
+            if page["blocks"]
+            else "No readable blocks found. Try OCR on scans."
+        )
         self.order.clear()
         for j, b in enumerate(self.pages[self.index.value() - 1]["blocks"], 1):
             level = f"H{b['level']}  " if b["level"] else ""
@@ -570,8 +619,13 @@ class Assistant(QDialog):
     def draw(self):
         n = self.index.value() - 1
         page = self.doc[n]
-        pix = preview(self.doc, n, 430, 530)
-        if self.overlay.isChecked():
+        pix = preview(
+            self.doc,
+            n,
+            min(415, max(280, self.width() - 615)),
+            min(490, max(280, self.height() - 255)),
+        )
+        if self.overlay.isChecked() and self.tabs.currentIndex() in (1, 2):
             painter = QPainter(pix)
             sx, sy = pix.width() / page.rect.width, pix.height() / page.rect.height
             private = self.tabs.currentIndex() == 2
@@ -643,7 +697,7 @@ class Assistant(QDialog):
                 edits[n].append(op)
         self.apply(edits, remove)
 
-    def apply(self, edits, remove=(), reverse=False, target=None):
+    def apply(self, edits, remove=(), reverse=False, target=None, settings=()):
         if len(remove) == len(self.pages):
             raise ValueError("Keep at least one page.")
         lines = []
@@ -665,6 +719,11 @@ class Assistant(QDialog):
             lines.append("Reverse the resulting order")
         if target:
             lines.append(f"Open export with a {target} MB target")
+        if settings:
+            lines.append(
+                "Review export settings · "
+                + ", ".join(commands.EXAMPLES[k] for k in settings)
+            )
         if not lines:
             raise ValueError("No changes selected or suggested.")
         if not confirm(self, "\n".join(lines)):
@@ -683,8 +742,8 @@ class Assistant(QDialog):
 
         busy(run)
         self.accept()
-        if target:
-            self.desk.save("all", target=target)
+        if target or settings:
+            self.desk.save("all", target=target, settings=settings)
 
     def restore(self):
         self.desk.select_rows([self.index.value() - 1])
@@ -747,32 +806,350 @@ class Assistant(QDialog):
         self.accept()
         self.desk.save("split", set(sections) - {0}, names=names)
 
-    def commands(self):
-        QMessageBox.information(
-            self,
-            "Offline commands",
-            "Combine with “and” or commas. Changes are previewed before applying.\n\nRemove blank pages\nRotate upside-down pages\nDeskew pages (flattens scans)\nReverse pages\nGenerate bookmarks\nCompress below 5 MB\nSummarise (opens Summary)",
-        )
+    def tools(self, query=""):
+        picker = QDialog(self)
+        picker.setWindowTitle("Browse tools")
+        picker.resize(550, 520)
+        layout = QVBoxLayout(picker)
+        heading = QLabel("Choose a tool")
+        heading.setObjectName("sectionTitle")
+        layout.addWidget(heading)
+        search = QLineEdit(query)
+        search.setPlaceholderText("Search tools, e.g. accessibility, rotate, privacy…")
+        layout.addWidget(search)
+        categories = QComboBox()
+        categories.addItems(["All tools", *commands.GROUPS])
+        layout.addWidget(categories)
+        options = QListWidget()
+        layout.addWidget(options)
+
+        def fill():
+            options.clear()
+            for key in commands.suggestions(search.text()):
+                group = next(
+                    name for name, items in commands.GROUPS.items() if key in items
+                )
+                if categories.currentText() not in ("All tools", group):
+                    continue
+                item = QListWidgetItem(f"{commands.EXAMPLES[key]}      ·      {group}")
+                item.setData(Qt.UserRole, commands.EXAMPLES[key])
+                options.addItem(item)
+            options.setCurrentRow(0)
+
+        search.textChanged.connect(fill)
+        categories.currentIndexChanged.connect(fill)
+        options.itemDoubleClicked.connect(picker.accept)
+        fill()
+        button(layout, "Use this request", picker.accept)
+        if picker.exec() and options.currentItem():
+            self.input.setText(options.currentItem().data(Qt.UserRole))
+            self.input.setFocus()
+            self.input.selectAll()
+
+    def show_health(self, category="Accessibility", action=None):
+        panel = Health(self.desk, self.doc, category, self.report)
+        if action:
+            QTimer.singleShot(0, getattr(panel, action))
+        panel.exec()
+        if panel.export_requested:
+            self.clean()
+        elif panel.selected_pages:
+            self.accept()
 
     def plan(self):
+        self.feedback.hide()
+        try:
+            self.dispatch(commands.command(self.input.text()))
+        except ValueError as error:
+            best = commands.suggestions(self.input.text())[:3]
+            self.feedback.setText(
+                str(error)
+                + "   Try "
+                + ", ".join(commands.EXAMPLES[k] for k in best)
+                + "."
+            )
+            self.feedback.show()
+
+    def dispatch(self, plan):
+        desk = self.desk
+        count = len(self.pages)
+        current = self.index.value() - 1
+
+        def leave(fn):
+            self.accept()
+            fn()
+
+        name, value = plan[0]
+        if len(plan) == 1 and name == "tools":
+            return self.tools()
+        export_tools = {
+            "numbers",
+            "export",
+            "password",
+            "metadata",
+            "annotations",
+            "attachments",
+            "scripts",
+            "document",
+            "quality",
+            "high",
+            "small",
+            "custom",
+            "size",
+            "compress",
+        }
+        if all(k in export_tools for k, v in plan):
+            settings = [k for k, v in plan]
+            targets = [v for k, v in plan if k == "compress"]
+            if (
+                len(targets) > 1
+                or len(
+                    set(settings) & {"high", "small", "custom", "quality", "compress"}
+                )
+                > 1
+            ):
+                raise ValueError("Choose one compression setting.")
+            return leave(
+                lambda: desk.save(
+                    "all", settings=settings, target=targets[0] if targets else None
+                )
+            )
+        batch = {
+            "blank",
+            "reverse",
+            "orientation",
+            "deskew",
+            "bookmarks",
+            "compress",
+            "left",
+            "right",
+            "half",
+            "straighten",
+            "remove",
+        }
+        if all(k in batch | export_tools for k, v in plan):
+            settings = [k for k, v in plan if k in export_tools and k != "compress"]
+            if (
+                sum(
+                    k in ("compress", "high", "small", "custom", "quality")
+                    for k, v in plan
+                )
+                > 1
+            ):
+                raise ValueError("Choose one compression setting.")
+            return self.batch(plan, settings)
+        if len(plan) > 1:
+            raise ValueError("These tools need separate reviews. Run one at a time.")
+        if name in ("access", "health", "ua", "healthreport"):
+            return self.show_health(
+                "All" if name in ("health", "healthreport") else "Accessibility",
+                {"healthreport": "report", "ua": "validate"}.get(name),
+            )
+        if name in (
+            "order",
+            "privacy",
+            "review",
+            "sections",
+            "summary",
+            "findblank",
+            "duplicates",
+        ):
+            self.tabs.setCurrentIndex(
+                {"order": 1, "privacy": 2, "sections": 3, "summary": 4}.get(name, 0)
+            )
+            if name in ("findblank", "duplicates"):
+                needle = "Possibly blank" if name == "findblank" else "Visual match"
+                matches = [
+                    i
+                    for i in range(self.actions.count())
+                    if needle in self.actions.item(i).text()
+                ]
+                if matches:
+                    self.actions.setCurrentRow(matches[0])
+                self.feedback.setText(
+                    f"{len(matches)} candidates. Check any pages to remove and review before applying."
+                )
+                self.feedback.show()
+            return
+        direct = {
+            "read": self.read,
+            "orient": self.orient,
+            "compare": self.compare,
+            "report": self.report_file,
+            "verify": self.verify,
+            "suggest": self.title_export,
+        }
+        if name in direct:
+            return direct[name]()
+        if name == "goto":
+            if not 1 <= value <= count:
+                raise ValueError(f"Choose a page from 1 to {count}.")
+            self.index.setValue(value)
+            return
+        if name == "move":
+            src, position, dest = value
+            if not (1 <= src <= count and 1 <= dest <= count):
+                raise ValueError("Choose two valid page numbers.")
+            target = (
+                dest - 1 + int(position == "after" or (position == "to" and src < dest))
+            )
+            if confirm(self, f"Move page {src} {position} page {dest}"):
+                desk.select_rows({src - 1})
+                leave(lambda: desk.move_pages(target))
+            return
+        if name == "every" and value is not None:
+            if not 1 <= value < count:
+                raise ValueError("Choose a part size smaller than the document.")
+            return leave(lambda: desk.save("split", set(range(value, count, value))))
+        workspace = {
+            "add": desk.choose,
+            "project": lambda: project(desk, False),
+            "saveproject": lambda: project(desk, True),
+            "undo": desk.undo,
+            "redo": desk.redo,
+            "interleave": desk.interleave,
+            "every": desk.split_every,
+            "splitbook": desk.split_bookmarks,
+            "sign": lambda: sign_pdf(desk),
+            "zoom": self.resize_grid,
+        }
+        if name in workspace:
+            if name in ("undo", "redo") and not confirm(self, commands.EXAMPLES[name]):
+                return
+            if (
+                name == "undo"
+                and not desk.history
+                or name == "redo"
+                and not desk.future
+            ):
+                raise ValueError("No steps available.")
+            return leave(workspace[name])
+        rows = desk.rows() or {current}
+        if value:
+            rows = commands.rows(value, count, current, desk.rows())
+        elif name in ("odd", "even", "select"):
+            rows = commands.rows(
+                {"odd": "odd pages", "even": "even pages", "select": "all pages"}[name],
+                count,
+                current,
+                desk.rows(),
+            )
+        elif name in ("preview", "steps", "bookmark", "redact"):
+            rows = {current}
+        if not rows:
+            raise ValueError("No matching pages.")
+        if name == "split" and not rows - {0}:
+            if value or count < 2:
+                raise ValueError(
+                    "Choose a page after page one, e.g. split before page 3."
+                )
+            cut, ok = QInputDialog.getInt(
+                self, "Split PDF", "Start second PDF at page", 2, 2, count
+            )
+            if not ok:
+                return
+            rows = {cut - 1}
+        if name in ("preview", "steps", "bookmark", "redact") and len(rows) != 1:
+            raise ValueError("Choose just one page for this tool.")
+        if (
+            name == "earlier"
+            and min(rows) == 0
+            or name == "later"
+            and max(rows) == count - 1
+        ):
+            raise ValueError("Already at the edge of the document.")
+        if name in ("insert", "earlier", "later", "duplicate"):
+            if not confirm(
+                self,
+                commands.EXAMPLES[name]
+                + " · "
+                + ", ".join(str(i + 1) for i in sorted(rows)),
+            ):
+                return
+        by_page = {
+            "steps": lambda: steps(desk),
+            "preview": lambda: desk.zoom(desk.grid.item(min(rows))),
+            "insert": desk.blank,
+            "duplicate": desk.duplicate,
+            "earlier": lambda: desk.move_pages(min(rows) - 1),
+            "later": lambda: desk.move_pages(max(rows) + 2),
+            "bookmark": desk.bookmark,
+            "split": lambda: desk.save("split"),
+            "extract": lambda: desk.save("selected"),
+            "redact": desk.redaction,
+            "ocr": desk.ocr,
+        }
+        if name in (
+            "crop",
+            "spread",
+            "restore",
+            "shadows",
+            "borders",
+            "contrast",
+            "noise",
+            "mono",
+            "a4",
+        ):
+            by_page[name] = lambda: scans(desk, name)
+        if name not in by_page and name not in ("select", "odd", "even"):
+            raise ValueError("Choose a matching tool.")
+        desk.select_rows(rows)
+        leave(by_page.get(name, lambda: None))
+
+    def resize_grid(self):
+        size, ok = QInputDialog.getInt(
+            self.desk, "Thumbnail size", "Size (%)", self.desk.scale.value(), 70, 145, 5
+        )
+        if ok:
+            self.desk.scale.setValue(size)
+
+    def batch(self, plan, settings=()):
         edits = {}
         remove = set()
         reverse = False
         target = None
-        plan = intelligence.command(self.input.text())
         for name, value in plan:
-            if name == "summary":
-                self.tabs.setCurrentIndex(4)
-                if len(plan) == 1:
-                    return
             if name == "compress":
                 target = value
+            if name == "reverse" and value:
+                if len(plan) > 1:
+                    raise ValueError("Reverse a range separately.")
+                rows = commands.rows(
+                    value, len(self.pages), self.index.value() - 1, self.desk.rows()
+                )
+                if confirm(
+                    self, "Reverse pages " + ", ".join(str(n + 1) for n in sorted(rows))
+                ):
+                    self.desk.select_rows(rows)
+                    self.desk.reverse()
+                    self.accept()
+                return
             if name == "reverse":
                 reverse = True
             if name == "orientation":
                 for i, angle in background(self, self.doc, "orientation").items():
                     if angle == 180:
                         edits.setdefault(i, []).append(("Rotated", 180))
+            if name in ("left", "right", "half", "remove", "straighten"):
+                selected = self.desk.rows()
+                if name == "remove" and not value and not selected:
+                    raise ValueError("Select pages to remove or specify a page number.")
+                rows = (
+                    commands.rows(
+                        value, len(self.pages), self.index.value() - 1, selected
+                    )
+                    if value
+                    else selected or {self.index.value() - 1}
+                )
+                for i in sorted(rows):
+                    if name == "remove":
+                        remove.add(i)
+                    elif name == "straighten":
+                        edits.setdefault(i, []).append(("Restored", ["deskew"]))
+                    else:
+                        edits.setdefault(i, []).append(
+                            ("Rotated", {"left": -90, "right": 90, "half": 180}[name])
+                        )
             for i, p in enumerate(self.pages):
                 if name == "blank" and "Possibly blank" in p["issues"]:
                     remove.add(i)
@@ -794,7 +1171,11 @@ class Assistant(QDialog):
                             ],
                         )
                     )
-        self.apply(edits, remove, reverse, target)
+        if not edits and not remove and not target and not reverse and not settings:
+            self.feedback.setText("Checked all pages. No matching changes were found.")
+            self.feedback.show()
+            return
+        self.apply(edits, remove, reverse, target, settings)
 
     def report_file(self):
         path = QFileDialog.getSaveFileName(

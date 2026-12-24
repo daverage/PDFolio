@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
     QProgressDialog,
@@ -364,22 +365,123 @@ def redact(desk, doc, n):
         ]
 
 
+def health_group(label):
+    if any(
+        word in label.lower()
+        for word in (
+            "author",
+            "embedded",
+            "javascript",
+            "annotation",
+            "attached",
+            "signature",
+            "privacy",
+            "hidden",
+            "invisible",
+            "crop",
+            "layers",
+            "external",
+            "revision",
+        )
+    ):
+        return "Privacy"
+    if label.startswith(
+        (
+            "Possibly blank",
+            "Visual match",
+            "High-resolution",
+            "Possible skew",
+            "Possible two-page",
+        )
+    ):
+        return "Pages"
+    return "Accessibility"
+
+
+def health_advice(label):
+    for phrase, tip in [
+        (
+            "title",
+            "Give the document a meaningful title under Export → Document. Screen readers can use it to identify the file.",
+        ),
+        (
+            "language",
+            "Set a language such as en-GB under Export → Document so speech software can choose the right pronunciation.",
+        ),
+        (
+            "tag tree",
+            "The PDF has no detected structure tree. Add semantic tags in the authoring tool and export a tagged PDF.",
+        ),
+        (
+            "heading",
+            "Verify that headings use a logical hierarchy in the source. Font size alone does not create accessible headings.",
+        ),
+        (
+            "image",
+            "Check that informative images have a useful text alternative and decorative images are marked as artifacts.",
+        ),
+        (
+            "figure",
+            "Add a text alternative for each meaningful figure in the source document.",
+        ),
+        (
+            "extractable",
+            "Run OCR on these pages to add searchable text. Proofread the result, then check the reading order.",
+        ),
+        (
+            "contrast",
+            "Check the real background and text colour. The estimate assumes a light background.",
+        ),
+        (
+            "small type",
+            "Enlarge small text in the source document and review at normal zoom.",
+        ),
+        (
+            "table",
+            "Check column and row headers and their associations in a tag editor.",
+        ),
+        (
+            "list",
+            "Confirm that list items are tagged as a list in the source document.",
+        ),
+        (
+            "order",
+            "Inspect the visual reading sequence in Assist → Accessibility and compare it with the tagged content.",
+        ),
+        (
+            "signature",
+            "Saving an edited PDF can invalidate existing signatures. Keep the signed original.",
+        ),
+    ]:
+        if phrase in label.lower():
+            return tip
+    return {
+        "Privacy": "Inspect the content before sharing. Review cleanup options under Export → Document and verify the saved copy.",
+        "Pages": "Check the page preview before removing or changing any content.",
+        "Accessibility": "Review this item in the original document and verify the exported PDF with assistive technology.",
+    }[health_group(label)]
+
+
 class Health(QDialog):
-    def __init__(self, desk, doc):
+    def __init__(self, desk, doc, category="All", report=None):
         super().__init__(desk)
+        self.selected_pages = False
         self.export_requested = False
         self.doc = doc
         self.desk = desk
-        self.setWindowTitle("Document Health")
-        self.resize(690, 520)
+        self.setWindowTitle("PDFolio · Document health")
+        self.resize(890, 590)
         layout = QVBoxLayout(self)
-        layout.addWidget(
-            QLabel(
-                "Current arrangement before export options   ·   Select a finding to review pages"
-            )
+        layout.setContentsMargins(20, 18, 20, 18)
+        heading = QLabel("Document health")
+        heading.setObjectName("sectionTitle")
+        layout.addWidget(heading)
+        self.note = QLabel(
+            "Review the current arrangement before export. These checks cannot certify accessibility or privacy."
         )
-        self.results = QListWidget()
-        layout.addWidget(self.results)
+        self.note.setWordWrap(True)
+        self.note.setObjectName("hint")
+        layout.addWidget(self.note)
         progress = QProgressDialog("Checking pages…", "Cancel", 0, len(doc), self)
         progress.setWindowModality(Qt.WindowModal)
 
@@ -390,20 +492,62 @@ class Health(QDialog):
 
         try:
             self.issues = studio.findings(doc, tick)
+            from pdfolio import intelligence
+
+            if report is None:
+                report = {
+                    "tags": intelligence.tag_checks(doc),
+                    "pages": [{"blocks": intelligence.layout(page)} for page in doc],
+                }
+            extra = {}
+            for i, page in enumerate(report["pages"]):
+                for block in page["blocks"]:
+                    for message in block["issues"]:
+                        extra.setdefault(message, set()).add(i)
+            self.issues.extend((label, sorted(rows)) for label, rows in extra.items())
+            self.issues.extend((label, []) for label in report["tags"])
         finally:
             progress.close()
-        for label, rows in self.issues:
-            self.results.addItem(
-                label
-                + ("   ·   " + ", ".join(str(n + 1) for n in rows) if rows else "")
-            )
-        if not self.issues:
-            self.results.addItem("No issues found by these basic checks")
-        self.note = QLabel(
-            "Review reading order, headings, image descriptions and contrast manually. Blank, duplicate and contrast checks are estimates. This is not certification. Edit title and language or remove private data under Export → Document."
+        toolbar = QHBoxLayout()
+        self.filter = QComboBox()
+        self.filter.setAccessibleName("Filter findings")
+        self.filter.addItems(["All", "Accessibility", "Privacy", "Pages"])
+        self.filter.setCurrentText(category)
+        toolbar.addWidget(self.filter)
+        self.count = QLabel()
+        toolbar.addWidget(self.count)
+        toolbar.addStretch()
+        button(toolbar, "Save report…", self.report)
+        button(toolbar, "Validate PDF/UA…", self.validate)
+        layout.addLayout(toolbar)
+        body = QHBoxLayout()
+        layout.addLayout(body, 1)
+        self.results = QListWidget()
+        self.results.setAccessibleName("Findings")
+        self.results.setWordWrap(True)
+        body.addWidget(self.results, 5)
+        details = QVBoxLayout()
+        body.addLayout(details, 4)
+        self.detail = QLabel()
+        self.detail.setWordWrap(True)
+        self.detail.setObjectName("detail")
+        self.detail.setTextFormat(Qt.PlainText)
+        details.addWidget(self.detail)
+        self.location = QLabel()
+        self.location.setWordWrap(True)
+        details.addWidget(self.location)
+        self.image = QLabel()
+        self.image.setAlignment(Qt.AlignCenter)
+        details.addWidget(self.image, 1)
+        self.page = spin(1, len(doc), 1)
+        self.page.setPrefix("Preview page ")
+        self.page.valueChanged.connect(self.show_page)
+        details.addWidget(self.page)
+        self.review_btn = button(details, "Select affected pages", self.review)
+        self.ocr_btn = button(details, "Run OCR on affected scans…", self.ocr)
+        self.ocr_btn.setVisible(
+            any(label.startswith("No extractable") for label, _ in self.issues)
         )
-        self.note.setWordWrap(True)
-        layout.addWidget(self.note)
         self.validation = ""
         self.extra = QPlainTextEdit()
         self.extra.setReadOnly(True)
@@ -411,43 +555,92 @@ class Health(QDialog):
         layout.addWidget(self.extra)
         row = QHBoxLayout()
         layout.addLayout(row)
-        button(row, "Review pages", self.review)
-        button(row, "Text order", self.order)
-        button(row, "OCR scans", self.ocr)
-        button(row, "PDF/UA…", self.validate)
-        button(row, "Save report", self.report)
-        button(row, "Fix on export…", self.fix)
+        button(row, "Read page text", self.order)
+        row.addStretch()
         button(row, "Close", self.accept)
+        button(row, "Edit title, language or privacy…", self.fix).setObjectName(
+            "primary"
+        )
+        self.results.currentRowChanged.connect(self.focus_issue)
         self.results.itemDoubleClicked.connect(self.review)
+        self.filter.currentTextChanged.connect(self.populate)
+        self.populate()
+
+    def populate(self):
+        self.results.clear()
+        for i, (label, rows) in enumerate(self.issues):
+            category = health_group(label)
+            if self.filter.currentText() not in ("All", category):
+                continue
+            item = QListWidgetItem(
+                label
+                + "\n"
+                + category
+                + "    ·    "
+                + (
+                    f"{len(rows)} affected pages"
+                    if len(rows) > 1
+                    else f"Page {rows[0] + 1}"
+                    if rows
+                    else "Document-wide"
+                )
+            )
+            item.setData(Qt.UserRole, i)
+            self.results.addItem(item)
+        count = self.results.count()
+        self.count.setText(f"{count} findings" if count != 1 else "1 finding")
+        if count:
+            self.results.setCurrentRow(0)
+        else:
+            self.focus_issue()
+
+    def current_issue(self):
+        item = self.results.currentItem()
+        return self.issues[item.data(Qt.UserRole)] if item else ("", [])
+
+    def focus_issue(self):
+        label, rows = self.current_issue()
+        self.detail.setText(
+            health_advice(label)
+            if label
+            else "No findings in this category. Check reading order and image descriptions manually."
+        )
+        self.location.setText(
+            "Pages "
+            + ", ".join(str(n + 1) for n in rows[:12])
+            + ("…" if len(rows) > 12 else "")
+            if rows
+            else ""
+        )
+        self.review_btn.setEnabled(bool(rows))
+        self.page.setValue(rows[0] + 1 if rows else 1)
+        self.show_page()
+
+    def show_page(self):
+        self.image.setPixmap(preview(self.doc, self.page.value() - 1, 260, 170))
 
     def fix(self):
         self.export_requested = True
         self.accept()
 
     def order(self):
-        n, ok = QInputDialog.getInt(
-            self, "Text order", "Page number", 1, 1, len(self.doc)
+        self.extra.setPlainText(
+            "Extracted sequence, which may differ from screen reader order.\n"
+            + self.doc[self.page.value() - 1].get_text()
         )
-        if ok:
-            self.extra.setPlainText(
-                "Extracted text sequence, which may differ from screen reader order.\n\n"
-                + self.doc[n - 1].get_text()
-            )
-            self.extra.show()
+        self.extra.show()
 
     def review(self):
-        i = self.results.currentRow()
-        if 0 <= i < len(self.issues) and self.issues[i][1]:
-            self.desk.select_rows(self.issues[i][1])
+        _, rows = self.current_issue()
+        if rows:
+            self.selected_pages = True
+            self.desk.select_rows(rows)
             self.accept()
-        else:
-            QMessageBox.information(
-                self, "Review", "Select a finding with page numbers first."
-            )
 
     def ocr(self):
         for label, rows in self.issues:
             if label.startswith("No extractable"):
+                self.selected_pages = True
                 self.desk.select_rows(rows)
                 self.accept()
                 self.desk.ocr()
@@ -496,8 +689,15 @@ class Health(QDialog):
                         "PDFolio · Document Health",
                         self.note.text(),
                         *(
-                            self.results.item(i).text()
-                            for i in range(self.results.count())
+                            f"{health_group(label)} · {label}  "
+                            + (
+                                ", ".join(str(n + 1) for n in rows)
+                                if rows
+                                else "Document"
+                            )
+                            + "\n"
+                            + health_advice(label)
+                            for label, rows in self.issues
                         ),
                         self.validation,
                     ]
