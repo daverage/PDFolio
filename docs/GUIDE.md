@@ -2,6 +2,12 @@
 
 [Downloads and installation](../README.md#download) · [Convert and extract](#convert-and-extract) · [Arrange pages](#arrange) · [Scan tools](#scans-and-reversible-edits) · [Document Health](#document-health) · [Export](#export)
 
+## Updates
+
+PDFolio checks GitHub once a day for a newer version. If there is one, it asks before downloading. The download must match the release's SHA-256 checksum. PDFolio then closes, replaces its own files and reopens, so save your project first. If the new files can't be installed, the old ones are put back.
+
+Choose **More → Check for updates** to check now, or untick **Check for updates automatically**. A copy run from source, or one the computer won't let PDFolio change, opens the download page instead. On a Mac, move PDFolio to Applications so it can update itself.
+
 ## Offline Assist
 
 Type a request and press Return, or choose **Browse tools** to search by topic. You can edit the example before running it. The local parser recognises specific actions and variants in English. It suggests tools for unfamiliar requests. It does not send prompts or documents to a language model.
