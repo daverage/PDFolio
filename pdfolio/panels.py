@@ -1,4 +1,5 @@
 import shutil
+from collections import Counter
 from pathlib import Path
 
 import pymupdf as pdf
@@ -402,19 +403,19 @@ def health_advice(label):
     for phrase, tip in [
         (
             "title",
-            "Give the document a meaningful title under Export → Document. Screen readers can use it to identify the file.",
+            "Choose Fix accessibility and enter a meaningful title. Screen readers can use it to identify the file.",
         ),
         (
             "language",
-            "Set a language such as en-GB under Export → Document so speech software can choose the right pronunciation.",
+            "Choose Fix accessibility and set a language such as en-GB so speech software can choose the right pronunciation.",
         ),
         (
             "tag tree",
-            "The PDF has no detected structure tree. Add semantic tags in the authoring tool and export a tagged PDF.",
+            "The PDF has no detected structure tree. Choose Fix accessibility to add semantic tags to supported layouts. For complex pages, tag the source document.",
         ),
         (
             "heading",
-            "Verify that headings use a logical hierarchy in the source. Font size alone does not create accessible headings.",
+            "Use Fix accessibility to assign heading levels. Start with Heading 1 and avoid skipping levels. Some short documents need no headings.",
         ),
         (
             "image",
@@ -422,7 +423,7 @@ def health_advice(label):
         ),
         (
             "figure",
-            "Add a text alternative for each meaningful figure in the source document.",
+            "Choose Fix accessibility and add a description for each meaningful figure.",
         ),
         (
             "extractable",
@@ -463,7 +464,7 @@ def health_advice(label):
 
 
 class Health(QDialog):
-    def __init__(self, desk, doc, category="All", report=None):
+    def __init__(self, desk, doc, category="All", report=None, saved_copy=None):
         super().__init__(desk)
         self.selected_pages = False
         self.export_requested = False
@@ -473,12 +474,17 @@ class Health(QDialog):
         self.resize(890, 590)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
-        heading = QLabel("Document health")
+        heading = QLabel("Rechecked saved copy" if saved_copy else "Document health")
         heading.setObjectName("sectionTitle")
         layout.addWidget(heading)
         self.note = QLabel(
             "Review the current arrangement before export. These checks cannot certify accessibility or privacy."
         )
+        if saved_copy:
+            self.note.setTextFormat(Qt.PlainText)
+            self.note.setText(
+                f"{saved_copy}\nReview the remaining findings and confirm reading order and descriptions manually."
+            )
         self.note.setWordWrap(True)
         self.note.setObjectName("hint")
         layout.addWidget(self.note)
@@ -499,13 +505,47 @@ class Health(QDialog):
                     "tags": intelligence.tag_checks(doc),
                     "pages": [{"blocks": intelligence.layout(page)} for page in doc],
                 }
+            self.tag_plan = None
+            described = Counter()
+            if doc.xref_get_key(doc.pdf_catalog(), "StructTreeRoot")[0] != "null":
+                from pdfolio import accessibility
+
+                self.tag_plan = accessibility.inspect(doc)
+                described.update(
+                    (t.page, t.box)
+                    for t in self.tag_plan.tags + self.tag_plan.decorative
+                    if t.role == "Figure" and t.box
+                )
+                gaps = list(accessibility.heading_gaps(self.tag_plan))
+                if gaps:
+                    self.issues.append(
+                        (
+                            "Skipped heading level in structure",
+                            sorted({t.page for t in gaps if t.page is not None}),
+                        )
+                    )
             extra = {}
             for i, page in enumerate(report["pages"]):
                 for block in page["blocks"]:
                     for message in block["issues"]:
+                        if message == "Review image description":
+                            key = (i, tuple(block["box"]))
+                            if described[key]:
+                                described[key] -= 1
+                                continue
+                        if (
+                            message == "Check heading level jump"
+                            and self.tag_plan
+                            and self.tag_plan.tags
+                        ):
+                            continue
                         extra.setdefault(message, set()).add(i)
             self.issues.extend((label, sorted(rows)) for label, rows in extra.items())
-            self.issues.extend((label, []) for label in report["tags"])
+            self.issues.extend(
+                (label, [])
+                for label in report["tags"]
+                if not label.startswith("Figure without direct")
+            )
         finally:
             progress.close()
         toolbar = QHBoxLayout()
@@ -558,13 +598,43 @@ class Health(QDialog):
         button(row, "Read page text", self.order)
         row.addStretch()
         button(row, "Close", self.accept)
-        button(row, "Edit title, language or privacy…", self.fix).setObjectName(
-            "primary"
-        )
+        if saved_copy:
+            self.review_btn.hide()
+            self.ocr_btn.hide()
+        else:
+            button(row, "Edit export properties…", self.fix)
+            self.results.itemDoubleClicked.connect(self.review)
+        button(row, "Fix accessibility…", self.repair).setObjectName("primary")
         self.results.currentRowChanged.connect(self.focus_issue)
-        self.results.itemDoubleClicked.connect(self.review)
         self.filter.currentTextChanged.connect(self.populate)
         self.populate()
+
+    def repair(self):
+        from pdfolio.repair_ui import RepairDialog
+
+        saved = None
+        try:
+            editor = RepairDialog(self)
+            if editor.exec() and editor.saved:
+                saved, password = editor.saved
+                with pdf.open(saved) as copy:
+                    if copy.needs_pass and not copy.authenticate(password):
+                        raise ValueError("Unable to reopen the protected copy.")
+                    report = Health(self.desk, copy, "Accessibility", saved_copy=saved)
+                    self.hide()
+                    report.exec()
+                    report.deleteLater()
+                self.accept()
+            editor.deleteLater()
+        except InterruptedError:
+            if saved:
+                QMessageBox.information(self, "Recheck cancelled", f"Saved {saved}")
+        except Exception as error:
+            QMessageBox.warning(
+                self,
+                "Could not recheck saved copy" if saved else "Accessibility editor",
+                str(error),
+            )
 
     def populate(self):
         self.results.clear()

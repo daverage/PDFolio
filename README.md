@@ -23,7 +23,7 @@ Choose a build from the [latest release](https://github.com/daverage/PDFolio/rel
 
 The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check the download against **SHA256SUMS.txt** on the release page using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
 
-**On main** · [Expanded Assist and accessibility review](docs/GUIDE.md#offline-assist) are available from source. For the published app use the [0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
+**On main** · [Expanded Assist](docs/GUIDE.md#offline-assist) and [Fix accessibility](docs/GUIDE.md#fix-accessibility) are available from source. Review suggested properties and headings, edit image descriptions and reading order on supported PDFs, then recheck a saved copy. For the published app use the [0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
 
 ## First document
 
@@ -83,6 +83,7 @@ PDFolio by [Andrzej Marczewski](https://github.com/daverage) is released under t
 | [Python](https://www.python.org/) | Runtime | [PSF licence](https://docs.python.org/3/license.html) |
 | [Qt for Python / PySide6](https://code.qt.io/cgit/pyside/pyside-setup.git/) | Desktop interface, Qt and Shiboken | [Qt open-source licensing](https://www.qt.io/licensing/open-source-lgpl-obligations) |
 | [PyMuPDF](https://github.com/pymupdf/PyMuPDF) and [MuPDF](https://mupdf.com/) by Artifex | PDF rendering, editing and encryption | [AGPL v3](LICENSE) |
+| [pypdf](https://github.com/py-pdf/pypdf) | PDF content stream parsing and tagging | [BSD 3-Clause](licenses/LICENSE-pypdf.txt) |
 | [NumPy](https://numpy.org/) | Numerical operations | [BSD and bundled notices](licenses/LICENSE-numpy.txt) |
 | [OpenCV](https://opencv.org/) and [OpenCV Python](https://github.com/opencv/opencv-python) | Scan processing and image comparisons | Apache 2.0, [MIT wrapper](licenses/LICENSE-opencv.txt), [third-party notices](licenses/LICENSE-opencv-third-party.txt) |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) and [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | OCR and English model | [Apache 2.0](licenses/LICENSE-tesseract.txt) |

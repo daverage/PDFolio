@@ -33,10 +33,16 @@ class RequestParsing(unittest.TestCase):
             "Check accessiblity",
             "Can you tell me whether this PDF is accessible?",
             "Find WCAG problems",
-            "make this document accessible",
         ]:
             with self.subTest(question=question):
                 self.assertEqual(commands.command(question), [("access", None)])
+        for request in [
+            "make this document accessible",
+            "fix my accessibility issues",
+            "automatically fix accessibility",
+            "edit alt text",
+        ]:
+            self.assertEqual(commands.command(request), [("repair", None)])
         self.assertEqual(
             commands.command("rotate pages 2–4 left and remove page 5"),
             [("left", "pages 2-4"), ("remove", "page 5")],

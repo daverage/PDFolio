@@ -833,6 +833,14 @@ def main():
             raise RuntimeError("Assist worker failed")
         dlg = assist.Assistant(window, doc, report)
         dlg.draw()
+        from pdfolio import accessibility
+        from pdfolio.repair_ui import RepairDialog
+
+        editor = RepairDialog(Health(window, doc, "Accessibility", report))
+        editor.suggest()
+        with accessibility.repaired(doc, editor.plan, "Testing Folio", "en") as tagged:
+            if accessibility.inspect(tagged).tags[0].role != "H1":
+                raise RuntimeError("Accessibility tag round trip failed")
         print(f"PDFolio {__version__} self-test passed")
         return
     desk = Desk()

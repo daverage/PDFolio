@@ -223,8 +223,10 @@ def tag_checks(doc):
         roles[name] += 1
         if "/StructElem" in obj and re.search(r"/K\s*(?:\[\s*\]|null)", obj):
             issues.append("Empty structure element")
-        if name == "Figure" and "/Alt" not in obj:
-            issues.append("Figure without direct alternative text")
+        if name == "Figure":
+            kind, alt = doc.xref_get_key(x, "Alt")
+            if kind != "string" or not alt.strip():
+                issues.append("Figure without direct alternative text")
     if roles["Table"] and not roles["TH"]:
         issues.append("No tagged table header found")
     if roles["L"] and not roles["LI"]:

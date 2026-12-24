@@ -4,13 +4,14 @@
 
 ## Offline Assist
 
-**Development version on main.** The expanded command catalogue and grouped health report described here are newer than [the 0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
+**Development version on main.** The expanded command catalogue, health report and accessibility editor described here are newer than [the 0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
 
 Type a request and press Return, or choose **Browse tools** to search by topic. You can edit the example before running it. The local parser recognises specific actions and variants in English. It suggests tools for unfamiliar requests. It does not send prompts or documents to a language model.
 
 | Try saying | What happens |
 | --- | --- |
 | Check for accessibility issues | Opens Document health with Accessibility selected. Select a finding for guidance and a page preview. |
+| Fix accessibility issues | Opens [Fix accessibility](#fix-accessibility) to review suggestions, edit tags and recheck a new copy. |
 | Show reading order | Opens Accessibility with numbered blocks. Select text to highlight its location. |
 | Find personal information | Opens Privacy. Review and check the matches you want to redact. |
 | Rotate pages 2–4 left and remove page 6 | Previews the edits using the original page numbers. Apply them together or cancel. |
@@ -26,7 +27,7 @@ Use page numbers starting at 1. For targeted page edits, an explicit range takes
 Open files, then choose **Assist**. Analysis runs in a cancellable local process. It does not connect to Ollama, a cloud model or any network service. The app uses English text patterns, visual measurements and existing document text. For image-only pages, first select the scans and run OCR under More.
 
 - **Review** shows candidate blank pages, similar pages, possible skew, spreads, cropped content, invisible text and annotations. Click a finding to see the page. Check specific fixes and inspect the plan before applying. Compare another PDF side-by-side by page number. Similarity scores compare low-resolution previews, so verify small details. Orientation checking uses English OCR at four angles and skips uncertain results.
-- **Reading order** overlays numbered blocks and highlights potential problems with headings, small text, list structure and light text. Images appear after text blocks. Contrast assumes a light background. Use the extracted sequence to compare with the proposed order. These are approximate checks, not a screen reader or a tag editor.
+- **Accessibility** overlays numbered blocks and highlights potential problems with headings, small text, list structure and light text. Images appear after text blocks. Contrast assumes a light background. Use the extracted sequence to compare with the proposed order. Use **Fix accessibility** to edit supported tags. Check the result with a screen reader.
 - **Privacy** highlights possible email addresses, telephone numbers, UK National Insurance numbers, postcodes, IPv4 addresses and payment card numbers. Check each box before redacting. Cleanup is available on export. Verify a saved PDF by entering a phrase. PDFolio checks extracted text, metadata, PDF objects and English OCR on visible pages and supported embedded images. It can miss unusual encodings, cropped content and attachments. Review the export independently.
 - **Sections** suggests boundaries using title size, category changes, blank separators and page numbering. Edit names by double-clicking. Select starting pages before splitting. Use heading suggestions for inferred bookmark levels, one bookmark per selected page. Check names before sharing as they may contain private text.
 - **Summary** selects sentences from the original, ranks keywords and lists repeated headers or footers. The local report can contain document excerpts. Treat it as sensitive.
@@ -53,11 +54,24 @@ Drop PDFs, JPEGs and PNGs on the window or choose Add files. Drag a page to the 
 
 ## Document Health
 
-Inspect the current arrangement before export settings. Filter by Accessibility, Privacy or Pages. Select a finding to see the guidance, then use Select affected pages to highlight them in the workspace. Read page text shows the extracted sequence. Run OCR on affected scans selects the textless scan candidates. Edit title, language or privacy opens the Document tab. Reports are plain text. Check the final exported file separately by opening it in a fresh session.
+Inspect the current arrangement before export settings. Filter by Accessibility, Privacy or Pages. Select a finding to see the guidance, then use Select affected pages to highlight them in the workspace. Read page text shows the extracted sequence. Run OCR on affected scans selects the textless scan candidates. **Edit export properties** opens the Document tab. **Fix accessibility** opens the guided editor. Reports are plain text. Check the final exported file separately by opening it in a fresh session.
 
 The checks look for a title, language, structure tree, standard headings, direct figure descriptions, pale text, candidate scans, possible blanks, matching page previews, image resolution, document information, script indicators, embedded files and annotations. Colour checks assume light backgrounds. Thumbnails can miss small differences. These are screening hints, not a security audit or accessibility certification. Review reading order, semantic structure, contrast and meaningful descriptions manually.
 
 Optional **PDF/UA** runs an installed [veraPDF CLI](https://docs.verapdf.org/cli/validation/) with a UA-1 or UA-2 profile. Select the trusted launcher if it is outside PATH. A temporary unencrypted copy is used. Only machine-verifiable requirements are assessed. Neither third-party CLI is bundled.
+
+### Fix accessibility
+
+Open **Document health → Fix accessibility** or type “make this PDF accessible” in Assist. Finish arranging pages first. For scanned pages, run OCR and proofread the text before tagging.
+
+1. **Suggest fixes** fills missing fields using the first line on page one and your system language. Correct both for the actual document. On supported untagged pages it also suggests heading levels from font size.
+2. Select a row to preview the content. Choose **Paragraph** or **Heading 1** through **Heading 6**. Start with the main heading and avoid skipping levels. Use **Move up** and **Move down** to set the reading order within a page when creating tags. The visible content stays in place.
+3. Use **Next missing description** to find figures. Describe each meaningful image in context. When creating tags, choose **Decorative** only for images a reader can skip. PDFolio leaves descriptions for you to write.
+4. Choose **Save copy & recheck** and a new filename. PDFolio reopens that file and lists remaining findings. You can repeat the process from the results or run **Validate PDF/UA** with veraPDF. For protected inputs, set a new password. The copy permits printing and editing. Keep signed originals as edits can invalidate signatures.
+
+The repair belongs to the new PDF. It leaves the workspace and source files unchanged. Turn off the structure checkbox to save only the document properties.
+
+Automatic tagging supports simple text and image layouts. PDFolio checks extracted text and a rendered preview after adding tags. If it cannot match content reliably, for example with nested forms, annotations, links or complex text runs, it offers document properties only. For existing trees it can edit supported paragraph, heading and figure elements while keeping the original hierarchy. Confirm the reading order, heading choices, descriptions, tables, contrast and lists with a human reviewer. A clear findings list does not establish PDF/UA compliance.
 
 ## Export
 

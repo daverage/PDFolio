@@ -479,6 +479,7 @@ class Assistant(QDialog):
         action(review, "Optimise document…", self.optimise)
         access = tab("Accessibility")
         action(access, "Check for accessibility issues…", self.show_health)
+        action(access, "Fix accessibility…", lambda: self.show_health(action="repair"))
         self.access_note = QLabel()
         self.access_note.setObjectName("detail")
         self.access_note.setWordWrap(True)
@@ -940,10 +941,12 @@ class Assistant(QDialog):
             return self.batch(plan, settings)
         if len(plan) > 1:
             raise ValueError("These tools need separate reviews. Run one at a time.")
-        if name in ("access", "health", "ua", "healthreport"):
+        if name in ("access", "health", "ua", "healthreport", "repair"):
             return self.show_health(
                 "All" if name in ("health", "healthreport") else "Accessibility",
-                {"healthreport": "report", "ua": "validate"}.get(name),
+                {"healthreport": "report", "ua": "validate", "repair": "repair"}.get(
+                    name
+                ),
             )
         if name in (
             "order",

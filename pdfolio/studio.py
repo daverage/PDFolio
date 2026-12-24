@@ -260,9 +260,9 @@ def findings(doc, progress=None):
     def add(label, rows=()):
         problems.append((label, list(rows)))
 
-    if not doc.metadata.get("title"):
+    if not (doc.metadata.get("title") or "").strip():
         add("Missing document title")
-    if not language(doc):
+    if not language(doc).strip():
         add("Missing document language")
     if doc.xref_get_key(doc.pdf_catalog(), "StructTreeRoot")[0] == "null":
         add("No document tag tree")
@@ -281,8 +281,10 @@ def findings(doc, progress=None):
         obj = doc.xref_object(x)
         if re.search(r"/JavaScript\b|/JS\b", obj):
             scripts += 1
-        if re.search(r"/S\s*/Figure\b", obj) and not re.search(r"/Alt\s*[(<]", obj):
-            figures += 1
+        if re.search(r"/S\s*/Figure\b", obj):
+            kind, alt = doc.xref_get_key(x, "Alt")
+            if kind != "string" or not alt.strip():
+                figures += 1
         if re.search(r"/S\s*/H[1-6]?\b", obj):
             headings += 1
     if scripts:

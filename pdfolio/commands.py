@@ -7,7 +7,8 @@ import re
 GROUPS = {
     "Check and review": {
         "tools": "What can you do|help|tools|browse tools|show commands|commands|list features",
-        "access": "Check for accessibility issues|accessibility|accessibility check|accessibility report|are there any accessibility issues|check accessibility|accessibility audit|accessibility checker|make accessible|make this accessible|make this document accessible|make this pdf accessible|make my pdf accessible|run an accessibility check|audit accessibility|run accessibility checks|a11y|screen reader issues|check tags|check contrast|check headings|check alt text|missing alt text|alternative text",
+        "repair": "Fix accessibility issues|fix accessibility|make accessible|make this accessible|make this document accessible|make this pdf accessible|make my pdf accessible|auto tag pdf|add tags|edit alt text|edit alternative text|edit heading levels|edit reading order|repair accessibility|suggest accessibility fixes",
+        "access": "Check for accessibility issues|accessibility|accessibility check|accessibility report|are there any accessibility issues|check accessibility|accessibility audit|accessibility checker|run an accessibility check|audit accessibility|run accessibility checks|a11y|screen reader issues|check tags|check contrast|check headings|check alt text|missing alt text|alternative text",
         "health": "Check document health|document health|health check|inspect document|check for issues|health report",
         "ua": "Validate PDF/UA|pdf/ua|check pdf/ua|verapdf|pdf ua validation",
         "healthreport": "Save health report|export health report|export accessibility report|save accessibility report",
@@ -185,6 +186,11 @@ def parse_one(s):
         "one file per page",
     ):
         return "every", 1
+    if re.fullmatch(
+        r"(?:automatically )?(?:fix|repair|resolve|improve|automate|make|remediate|correct|add|edit|change|set) .*(?:accessibility|accessible|a11y|wcag|alt text|alternative text|heading levels|reading order|structure tags).*",
+        s,
+    ):
+        return "repair", None
     if s in ALIASES:
         return ALIASES[s], "selection" if "selected pages" in s or s.endswith(
             " selection"
@@ -312,7 +318,7 @@ def command(text):
     if re.search(r"\b(?:not|never|except|without|don.t|avoid)\b", query):
         raise ValueError("Describe only the actions to perform.")
     if re.fullmatch(
-        r"(?:check|look|scan|audit|review|test|find|fix|identify|make|are|is|assess|what|does|how|help|perform|improve|run|show|tell|verify|can|any) .*(?:accessibility|accessible|a11y|wcag).*",
+        r"(?:check|look|scan|audit|review|test|find|identify|are|is|assess|what|does|how|help|perform|run|show|tell|verify|can|any) .*(?:accessibility|accessible|a11y|wcag).*",
         query,
     ) and not re.search(r"\b(?:and|then)\b|[,;]", query):
         return [("access", None)]
