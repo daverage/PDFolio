@@ -4,8 +4,6 @@
 
 ## Offline Assist
 
-**Development version on main.** The conversion tools, expanded command catalogue, health report and accessibility editor described here are newer than [the 0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
-
 Type a request and press Return, or choose **Browse tools** to search by topic. You can edit the example before running it. The local parser recognises specific actions and variants in English. It suggests tools for unfamiliar requests. It does not send prompts or documents to a language model.
 
 | Try saying | What happens |

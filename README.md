@@ -27,9 +27,7 @@ Choose a build from the [latest release](https://github.com/daverage/PDFolio/rel
 
 The macOS build uses ad hoc signing and is not notarised. The Windows build is unsigned. Your OS may warn when opening either. Check the download against **SHA256SUMS.txt** on the release page using `shasum -a 256` on macOS, `Get-FileHash` in PowerShell or `sha256sum` on Linux.
 
-**New on main** · [Convert and extract](docs/GUIDE.md#convert-and-extract) turns PDFs into editable Word paragraphs and Excel tables, exports plain text and saves embedded pictures. Everything runs locally for free. No Microsoft Office installation is required. See the [conversion design and tests](docs/CONVERSION.md).
-
-[Expanded Assist](docs/GUIDE.md#offline-assist) and [Fix accessibility](docs/GUIDE.md#fix-accessibility) are available from source. Review suggested properties and headings, edit image descriptions and reading order on supported PDFs, then recheck a saved copy. For the published app use the [0.5.0 guide](https://github.com/daverage/PDFolio/blob/v0.5.0/docs/GUIDE.md).
+**New in 0.6** · [Convert and extract](docs/GUIDE.md#convert-and-extract) turns PDFs into editable Word paragraphs and Excel tables, exports plain text and saves embedded pictures ([design and tests](docs/CONVERSION.md)). [Offline Assist](docs/GUIDE.md#offline-assist) has a larger, searchable tool catalogue, and [Fix accessibility](docs/GUIDE.md#fix-accessibility) lets you review headings, image descriptions and reading order on supported PDFs. Everything runs locally for free. No Microsoft Office installation is required.
 
 ## First document
 
@@ -71,6 +69,7 @@ In Windows PowerShell, create the environment with `py -3.11 -m venv .venv` and 
 ### Test and package
 
 ```sh
+ruff check . && ruff format --check .
 python -m unittest -v
 python app.py --self-test
 python -m pip install pyinstaller==6.17.0
